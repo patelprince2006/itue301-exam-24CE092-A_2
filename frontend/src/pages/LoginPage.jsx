@@ -7,6 +7,7 @@ import { getRoleHomePath } from '../utils/rolePaths';
 import { useAuth } from '../hooks/useAuth';
 import { useNotification } from '../hooks/useNotification';
 import { loginUser } from '../services/authService';
+import { REGEX, VALIDATION_MESSAGES } from '../utils/validators';
 
 export const LoginPage = () => {
   const { isAuthenticated, role, login } = useAuth();
@@ -31,6 +32,11 @@ export const LoginPage = () => {
 
     if (!email.trim() || !password) {
       setError('Please enter both your email address and password.');
+      return;
+    }
+
+    if (!REGEX.EMAIL.test(email.trim())) {
+      setError(VALIDATION_MESSAGES.EMAIL);
       return;
     }
 

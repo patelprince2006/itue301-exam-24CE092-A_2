@@ -1,5 +1,6 @@
 const jwt = require('jsonwebtoken');
 const Customer = require('../models/Customer');
+const { REGEX, MESSAGES } = require('../utils/validators');
 
 const signToken = (customer) => {
   const secret = process.env.JWT_SECRET || 'swiftparcel_dev_super_secret_key_2026';
@@ -15,6 +16,13 @@ const register = async (req, res, next) => {
       return res.status(400).json({
         success: false,
         message: 'Name, email, and password are required.',
+      });
+    }
+
+    if (!REGEX.PASSWORD.test(password)) {
+      return res.status(400).json({
+        success: false,
+        message: MESSAGES.PASSWORD,
       });
     }
 

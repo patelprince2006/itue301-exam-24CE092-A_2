@@ -3,6 +3,7 @@ const Hub = require('../models/Hub');
 const Parcel = require('../models/Parcel');
 const { getCacheStats } = require('../services/cacheService');
 const { getRecentActivities } = require('../services/backgroundService');
+const { REGEX, MESSAGES } = require('../utils/validators');
 
 const getDashboardStats = async (_req, res, next) => {
   try {
@@ -117,6 +118,13 @@ const createUser = async (req, res, next) => {
       return res.status(400).json({
         success: false,
         message: 'Role must be customer, agent, or admin.',
+      });
+    }
+
+    if (!REGEX.PASSWORD.test(password)) {
+      return res.status(400).json({
+        success: false,
+        message: MESSAGES.PASSWORD,
       });
     }
 

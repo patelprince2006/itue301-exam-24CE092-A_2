@@ -10,6 +10,7 @@ import {
   fetchHubs,
   updateHub,
 } from '../services/parcelService';
+import { REGEX, VALIDATION_MESSAGES } from '../utils/validators';
 
 const EMPTY_FORM = {
   name: '',
@@ -96,8 +97,16 @@ export const HubManagement = () => {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    if (!/^\d{6}$/.test(form.pincode.trim())) {
-      notifyError('Pincode must be a valid 6-digit postal code.');
+    if (!REGEX.HUB_NAME.test(form.name.trim())) {
+      notifyError(VALIDATION_MESSAGES.HUB_NAME);
+      return;
+    }
+    if (!REGEX.CITY.test(form.city.trim())) {
+      notifyError(VALIDATION_MESSAGES.CITY);
+      return;
+    }
+    if (!REGEX.PINCODE.test(form.pincode.trim())) {
+      notifyError(VALIDATION_MESSAGES.PINCODE);
       return;
     }
 

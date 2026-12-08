@@ -11,6 +11,7 @@ import {
   fetchAdminUsers,
   updateAdminUser,
 } from '../services/parcelService';
+import { REGEX, VALIDATION_MESSAGES } from '../utils/validators';
 
 const EMPTY_USER = {
   name: '',
@@ -64,6 +65,22 @@ export const UserManagement = () => {
 
   const handleCreateUser = async (e) => {
     e.preventDefault();
+    if (!REGEX.NAME.test(form.name.trim())) {
+      notifyError(VALIDATION_MESSAGES.NAME);
+      return;
+    }
+    if (!REGEX.EMAIL.test(form.email.trim())) {
+      notifyError(VALIDATION_MESSAGES.EMAIL);
+      return;
+    }
+    if (!REGEX.PHONE.test(form.phone.trim())) {
+      notifyError(VALIDATION_MESSAGES.PHONE);
+      return;
+    }
+    if (!REGEX.PASSWORD.test(form.password)) {
+      notifyError(VALIDATION_MESSAGES.PASSWORD);
+      return;
+    }
     setSubmitting(true);
     try {
       await createAdminUser({

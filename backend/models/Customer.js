@@ -1,8 +1,6 @@
 const mongoose = require('mongoose');
 const bcrypt = require('bcryptjs');
-
-const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-const PHONE_REGEX = /^[+]?[\d\s-]{10,15}$/;
+const { REGEX, MESSAGES } = require('../utils/validators');
 
 const customerSchema = new mongoose.Schema(
   {
@@ -10,8 +8,7 @@ const customerSchema = new mongoose.Schema(
       type: String,
       required: [true, 'name is required'],
       trim: true,
-      minlength: [2, 'name must be at least 2 characters'],
-      maxlength: [80, 'name cannot exceed 80 characters'],
+      match: [REGEX.NAME, MESSAGES.NAME],
     },
     email: {
       type: String,
@@ -19,18 +16,18 @@ const customerSchema = new mongoose.Schema(
       unique: true,
       lowercase: true,
       trim: true,
-      match: [EMAIL_REGEX, 'Please provide a valid email address'],
+      match: [REGEX.EMAIL, MESSAGES.EMAIL],
     },
     password: {
       type: String,
       required: [true, 'password is required'],
-      minlength: [6, 'password must be at least 6 characters'],
+      minlength: [8, 'password must be at least 8 characters'],
       select: false,
     },
     phone: {
       type: String,
       trim: true,
-      match: [PHONE_REGEX, 'Please provide a valid 10 to 15 digit phone number'],
+      match: [REGEX.PHONE, MESSAGES.PHONE],
     },
     role: {
       type: String,

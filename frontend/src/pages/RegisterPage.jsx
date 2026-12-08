@@ -7,9 +7,7 @@ import { getRoleHomePath } from '../utils/rolePaths';
 import { useAuth } from '../hooks/useAuth';
 import { useNotification } from '../hooks/useNotification';
 import { registerUser } from '../services/authService';
-
-const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-const PHONE_REGEX = /^[+]?[\d\s-]{10,15}$/;
+import { REGEX, VALIDATION_MESSAGES } from '../utils/validators';
 
 export const RegisterPage = () => {
   const { isAuthenticated, role, login } = useAuth();
@@ -37,17 +35,17 @@ export const RegisterPage = () => {
   };
 
   const validate = () => {
-    if (form.name.trim().length < 2) {
-      return 'Full name must be at least 2 characters.';
+    if (!REGEX.NAME.test(form.name.trim())) {
+      return VALIDATION_MESSAGES.NAME;
     }
-    if (!EMAIL_REGEX.test(form.email.trim())) {
-      return 'Please enter a valid email address.';
+    if (!REGEX.EMAIL.test(form.email.trim())) {
+      return VALIDATION_MESSAGES.EMAIL;
     }
-    if (!PHONE_REGEX.test(form.phone.trim())) {
-      return 'Please enter a valid 10 to 15 digit phone number.';
+    if (!REGEX.PHONE.test(form.phone.trim())) {
+      return VALIDATION_MESSAGES.PHONE;
     }
-    if (form.password.length < 6) {
-      return 'Password must be at least 6 characters long.';
+    if (!REGEX.PASSWORD.test(form.password)) {
+      return VALIDATION_MESSAGES.PASSWORD;
     }
     if (form.password !== form.confirmPassword) {
       return 'Passwords do not match.';
@@ -182,7 +180,7 @@ export const RegisterPage = () => {
                 required
                 value={form.password}
                 onChange={handleChange}
-                placeholder="Minimum 6 characters"
+                placeholder="Min 8 chars (A-z, 0-9, symbol)"
                 className="w-full rounded-md border border-slate-300 py-2 pl-10 pr-3 text-sm text-[#1E293B] focus:border-[#2563EB] focus:outline-none focus:ring-2 focus:ring-blue-500/20"
               />
             </div>

@@ -1,4 +1,5 @@
 const mongoose = require('mongoose');
+const { REGEX, MESSAGES } = require('../utils/validators');
 
 const statusHistorySchema = new mongoose.Schema(
   {
@@ -31,6 +32,7 @@ const parcelSchema = new mongoose.Schema(
       unique: true,
       trim: true,
       uppercase: true,
+      match: [REGEX.TRACKING_ID, MESSAGES.TRACKING_ID],
     },
     customerId: {
       type: mongoose.Schema.Types.ObjectId,
@@ -48,8 +50,7 @@ const parcelSchema = new mongoose.Schema(
       type: String,
       required: [true, 'destinationCity is required'],
       trim: true,
-      minlength: [2, 'destinationCity must be at least 2 characters'],
-      maxlength: [80, 'destinationCity cannot exceed 80 characters'],
+      match: [REGEX.CITY, MESSAGES.CITY],
     },
     weightKg: {
       type: Number,

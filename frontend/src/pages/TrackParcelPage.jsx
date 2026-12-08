@@ -9,6 +9,7 @@ import { LoadingSpinner } from '../components/LoadingSpinner';
 import { useAuth } from '../hooks/useAuth';
 import { trackParcel } from '../services/parcelService';
 import { formatINR } from '../utils/calculateCharge';
+import { REGEX, VALIDATION_MESSAGES } from '../utils/validators';
 
 const TIMELINE_STEPS = ['booked', 'in-transit', 'out-for-delivery', 'delivered'];
 
@@ -53,6 +54,11 @@ const TrackParcelContent = () => {
     e.preventDefault();
     const clean = query.trim().toUpperCase();
     if (!clean) return;
+    if (!REGEX.TRACKING_ID.test(clean)) {
+      setError(VALIDATION_MESSAGES.TRACKING_ID);
+      setParcel(null);
+      return;
+    }
     navigate(`/track/${encodeURIComponent(clean)}`);
   };
 

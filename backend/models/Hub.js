@@ -1,6 +1,5 @@
 const mongoose = require('mongoose');
-
-const PINCODE_REGEX = /^[0-9]{6}$/;
+const { REGEX, MESSAGES } = require('../utils/validators');
 
 const hubSchema = new mongoose.Schema(
   {
@@ -8,21 +7,19 @@ const hubSchema = new mongoose.Schema(
       type: String,
       required: [true, 'Hub name is required'],
       trim: true,
-      minlength: [2, 'Hub name must be at least 2 characters'],
-      maxlength: [100, 'Hub name cannot exceed 100 characters'],
+      match: [REGEX.HUB_NAME, MESSAGES.HUB_NAME],
     },
     city: {
       type: String,
       required: [true, 'City is required'],
       trim: true,
-      minlength: [2, 'City must be at least 2 characters'],
-      maxlength: [60, 'City cannot exceed 60 characters'],
+      match: [REGEX.CITY, MESSAGES.CITY],
     },
     pincode: {
       type: String,
       required: [true, 'Pincode is required'],
       trim: true,
-      match: [PINCODE_REGEX, 'Pincode must be a valid 6-digit number'],
+      match: [REGEX.PINCODE, MESSAGES.PINCODE],
     },
     isOperational: {
       type: Boolean,

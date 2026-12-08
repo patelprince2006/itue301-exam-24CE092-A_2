@@ -13,6 +13,7 @@ import { LoadingSpinner } from '../components/LoadingSpinner';
 import { useNotification } from '../hooks/useNotification';
 import { bookParcel, fetchHubs } from '../services/parcelService';
 import { calculateCharge, formatINR } from '../utils/calculateCharge';
+import { REGEX, VALIDATION_MESSAGES } from '../utils/validators';
 
 export const BookParcelPage = () => {
   const { notifySuccess, notifyError } = useNotification();
@@ -69,8 +70,8 @@ export const BookParcelPage = () => {
       notifyError('Please select an operational origin hub.');
       return;
     }
-    if (destinationCity.trim().length < 2) {
-      notifyError('Please enter a valid destination city.');
+    if (!REGEX.CITY.test(destinationCity.trim())) {
+      notifyError(VALIDATION_MESSAGES.CITY);
       return;
     }
     if (!isValidWeight || numericWeight > 30) {

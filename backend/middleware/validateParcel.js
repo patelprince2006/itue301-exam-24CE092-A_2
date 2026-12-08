@@ -1,19 +1,25 @@
 const mongoose = require('mongoose');
+const { REGEX, MESSAGES } = require('../utils/validators');
 
 const validateParcel = (req, res, next) => {
   const { originHubId, destinationCity, weightKg, serviceType } = req.body || {};
 
-  if (!originHubId || typeof originHubId !== 'string' || !mongoose.Types.ObjectId.isValid(originHubId)) {
+  if (
+    !originHubId ||
+    typeof originHubId !== 'string' ||
+    !REGEX.OBJECT_ID.test(originHubId) ||
+    !mongoose.Types.ObjectId.isValid(originHubId)
+  ) {
     return res.status(400).json({
       success: false,
       message: 'Invalid parcel data: a valid originHubId is required.',
     });
   }
 
-  if (typeof destinationCity !== 'string' || destinationCity.trim().length === 0) {
+  if (typeof destinationCity !== 'string' || !REGEX.CITY.test(destinationCity.trim())) {
     return res.status(400).json({
       success: false,
-      message: 'Invalid parcel data: destinationCity must not be empty.',
+      message: `Invalid parcel data: ${MESSAGES.CITY}`,
     });
   }
 
