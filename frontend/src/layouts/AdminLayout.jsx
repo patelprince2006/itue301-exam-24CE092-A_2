@@ -8,7 +8,7 @@ export const AdminLayout = ({ children }) => {
   const prefersReducedMotion = useReducedMotion();
 
   return (
-    <div className="flex min-h-screen flex-col bg-gradient-to-br from-[#F5F7FA] via-[#F8FAFC] to-[#EEF2F7]">
+    <div className="flex min-h-screen flex-col bg-gradient-to-br from-[#F5F7FA] via-[#F8FAFC] to-[#EEF2F7] dark:from-[#060F1D] dark:via-[#081426] dark:to-[#0B192C]">
       <NavBar onToggleSidebar={() => setSidebarOpen((prev) => !prev)} />
       <div className="flex flex-1">
         <Sidebar open={sidebarOpen} onClose={() => setSidebarOpen(false)} />

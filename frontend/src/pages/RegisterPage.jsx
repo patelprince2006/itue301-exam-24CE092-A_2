@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { ArrowRight, Lock, Mail, Phone, User } from 'lucide-react';
 import { BrandLogo } from '../components/BrandLogo';
+import { ThemeToggle } from '../components/ThemeToggle';
 import { getRoleHomePath } from '../utils/rolePaths';
 import { useAuth } from '../hooks/useAuth';
 import { useNotification } from '../hooks/useNotification';
@@ -85,11 +86,12 @@ export const RegisterPage = () => {
   };
 
   return (
-    <div className="flex min-h-screen flex-col items-center justify-center bg-gradient-to-br from-[#EEF2F7] via-[#F8FAFC] to-[#E2E8F0] px-4 py-10">
-      <div className="mb-8 flex items-center gap-4">
+    <div className="flex min-h-screen flex-col items-center justify-center bg-gradient-to-br from-[#EEF2F7] via-[#F8FAFC] to-[#E2E8F0] px-4 py-10 dark:from-[#060F1D] dark:via-[#081426] dark:to-[#0B192C]">
+      <div className="mb-8 flex w-full max-w-md items-center justify-between gap-4">
         <Link to="/">
           <BrandLogo />
         </Link>
+        <ThemeToggle />
       </div>
 
       <div className="glass-panel w-full max-w-md rounded-2xl p-8 shadow-xl shadow-slate-900/5">

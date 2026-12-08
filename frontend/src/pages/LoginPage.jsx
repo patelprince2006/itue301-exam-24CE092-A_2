@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { ArrowRight, Lock, Mail, PackageCheck, Search, ShieldCheck, Truck } from 'lucide-react';
 import { BrandLogo } from '../components/BrandLogo';
+import { ThemeToggle } from '../components/ThemeToggle';
 import { getRoleHomePath } from '../utils/rolePaths';
 import { useAuth } from '../hooks/useAuth';
 import { useNotification } from '../hooks/useNotification';
@@ -145,7 +146,10 @@ export const LoginPage = () => {
       </div>
 
       {/* Right Sign-In Form */}
-      <div className="flex flex-col justify-center bg-[#F5F7FA]/95 px-6 py-12 sm:px-12 lg:col-span-6 lg:px-16">
+      <div className="flex flex-col justify-center bg-[#F5F7FA]/95 px-6 py-12 dark:bg-[#071120] sm:px-12 lg:col-span-6 lg:px-16">
+        <div className="mb-4 flex justify-end lg:mx-auto lg:w-full lg:max-w-md">
+          <ThemeToggle />
+        </div>
         <div className="glass-panel mx-auto w-full max-w-md rounded-2xl p-8 shadow-xl shadow-slate-900/5">
           <div>
             <h2 className="text-2xl font-bold tracking-tight text-[#142B45]">

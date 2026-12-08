@@ -18,6 +18,7 @@ import {
   Zap,
 } from 'lucide-react';
 import { BrandLogo } from '../components/BrandLogo';
+import { ThemeToggle } from '../components/ThemeToggle';
 import { TiltCard3D } from '../components/three/TiltCard3D';
 import { AnimatedCounter } from '../components/three/AnimatedCounter';
 import { StatusBadge } from '../components/StatusBadge';
@@ -202,6 +203,7 @@ export const LandingPage = () => {
           </nav>
 
           <div className="flex items-center gap-2.5">
+            <ThemeToggle />
             {isAuthenticated ? (
               <Link
                 to={getRoleHomePath(role)}

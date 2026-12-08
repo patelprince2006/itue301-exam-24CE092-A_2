@@ -1,9 +1,9 @@
 export const SkeletonCard = ({ rows = 3 }) => (
-  <div className="animate-pulse rounded-xl border border-slate-200 bg-white p-5">
-    <div className="h-4 w-1/3 rounded bg-slate-200" />
+  <div className="animate-pulse rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-[#0F1E34]">
+    <div className="h-4 w-1/3 rounded bg-slate-200 dark:bg-slate-700" />
     <div className="mt-4 space-y-2.5">
       {Array.from({ length: rows }).map((_, idx) => (
-        <div key={idx} className="h-3 rounded bg-slate-100" />
+        <div key={idx} className="h-3 rounded bg-slate-100 dark:bg-slate-800" />
       ))}
     </div>
   </div>
