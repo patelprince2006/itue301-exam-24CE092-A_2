@@ -47,8 +47,9 @@ export const LoginPage = () => {
       notifySuccess(`Welcome back, ${data.user.name}.`);
       navigate(getRoleHomePath(data.user.role), { replace: true });
     } catch (err) {
-      const msg =
-        err.response?.data?.message || 'Unable to sign in. Check your credentials.';
+      const msg = !err.response
+        ? 'Cannot reach the backend server (port 5000). Ensure the backend is running.'
+        : err.response?.data?.message || 'Unable to sign in. Check your credentials.';
       setError(msg);
       notifyError(msg);
     } finally {

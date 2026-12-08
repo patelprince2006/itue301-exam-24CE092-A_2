@@ -74,8 +74,9 @@ export const RegisterPage = () => {
       notifySuccess('Account created successfully. Welcome to SwiftParcel!');
       navigate('/dashboard', { replace: true });
     } catch (err) {
-      const msg =
-        err.response?.data?.message || 'Registration failed. Please check your details.';
+      const msg = !err.response
+        ? 'Cannot reach the backend server (port 5000). Ensure the backend is running.'
+        : err.response?.data?.message || 'Registration failed. Please check your details.';
       setError(msg);
       notifyError(msg);
     } finally {
