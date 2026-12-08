@@ -18,14 +18,13 @@ import {
   Zap,
 } from 'lucide-react';
 import { BrandLogo } from '../components/BrandLogo';
-import { HeroSceneWrapper } from '../components/three/HeroSceneWrapper';
 import { TiltCard3D } from '../components/three/TiltCard3D';
 import { AnimatedCounter } from '../components/three/AnimatedCounter';
 import { StatusBadge } from '../components/StatusBadge';
 import { useAuth } from '../hooks/useAuth';
 import { getRoleHomePath } from '../utils/rolePaths';
 import { fetchHubs, trackParcel } from '../services/parcelService';
-import { formatINR } from '../utils/calculateCharge';
+import { calculateCharge, formatINR } from '../utils/calculateCharge';
 
 const SERVICES = [
   {
@@ -119,6 +118,9 @@ export const LandingPage = () => {
   const [trackResult, setTrackResult] = useState(null);
   const [trackError, setTrackError] = useState('');
   const [trackingLoading, setTrackingLoading] = useState(false);
+
+  const [estWeight, setEstWeight] = useState(2);
+  const [estService, setEstService] = useState('express');
 
   useEffect(() => {
     let active = true;
@@ -239,7 +241,7 @@ export const LandingPage = () => {
             initial={prefersReducedMotion ? false : { opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.5 }}
-            className="lg:col-span-6"
+            className="lg:col-span-7"
           >
             <div className="inline-flex items-center gap-2 rounded-full border border-sky-400/30 bg-white/10 px-3.5 py-1 text-xs font-semibold uppercase tracking-wider text-sky-200 backdrop-blur-md">
               <Zap className="h-3.5 w-3.5 text-amber-400" />
@@ -301,14 +303,100 @@ export const LandingPage = () => {
             </div>
           </motion.div>
 
-          {/* 3D Interactive Scene */}
+          {/* Instant Fare Estimator Card */}
           <motion.div
-            initial={prefersReducedMotion ? false : { opacity: 0, scale: 0.96 }}
-            animate={{ opacity: 1, scale: 1 }}
-            transition={{ duration: 0.6, delay: 0.1 }}
-            className="h-[340px] sm:h-[420px] lg:col-span-6 lg:h-[460px]"
+            initial={prefersReducedMotion ? false : { opacity: 0, y: 16 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.5, delay: 0.1 }}
+            className="lg:col-span-5"
           >
-            <HeroSceneWrapper />
+            <TiltCard3D maxTilt={4}>
+              <div className="glass-dark rounded-2xl p-6 shadow-2xl sm:p-7">
+                <div className="flex items-center justify-between border-b border-white/10 pb-4">
+                  <div>
+                    <p className="text-xs font-bold uppercase tracking-wider text-sky-300">
+                      Instant Fare Estimator
+                    </p>
+                    <h2 className="mt-1 text-lg font-bold text-white">
+                      Transparent Courier Pricing
+                    </h2>
+                  </div>
+                  <Package className="h-6 w-6 text-sky-300" />
+                </div>
+
+                <div className="mt-5 space-y-5">
+                  <div>
+                    <div className="flex items-center justify-between text-xs font-medium text-slate-300">
+                      <span>Parcel Weight</span>
+                      <span className="font-mono text-sm font-bold text-white tabular-nums">
+                        {estWeight} kg
+                      </span>
+                    </div>
+                    <input
+                      type="range"
+                      min="0.5"
+                      max="30"
+                      step="0.5"
+                      value={estWeight}
+                      onChange={(e) => setEstWeight(Number(e.target.value))}
+                      className="mt-2 w-full accent-[#38BDF8]"
+                    />
+                    <div className="mt-1 flex justify-between text-[11px] text-slate-400 tabular-nums">
+                      <span>0.5 kg</span>
+                      <span>15 kg</span>
+                      <span>30 kg</span>
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-3">
+                    <button
+                      type="button"
+                      onClick={() => setEstService('standard')}
+                      className={`rounded-xl border px-3.5 py-2.5 text-left transition ${
+                        estService === 'standard'
+                          ? 'border-sky-400 bg-sky-500/20 text-white'
+                          : 'border-white/15 bg-white/5 text-slate-300 hover:bg-white/10'
+                      }`}
+                    >
+                      <p className="text-xs font-bold">Standard</p>
+                      <p className="mt-0.5 text-[11px] text-slate-300">₹50 + ₹20/kg</p>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setEstService('express')}
+                      className={`rounded-xl border px-3.5 py-2.5 text-left transition ${
+                        estService === 'express'
+                          ? 'border-amber-400 bg-amber-500/20 text-white'
+                          : 'border-white/15 bg-white/5 text-slate-300 hover:bg-white/10'
+                      }`}
+                    >
+                      <p className="flex items-center gap-1 text-xs font-bold">
+                        <Zap className="h-3.5 w-3.5 text-amber-300" />
+                        Express
+                      </p>
+                      <p className="mt-0.5 text-[11px] text-slate-300">1.5× Priority</p>
+                    </button>
+                  </div>
+
+                  <div className="flex items-baseline justify-between rounded-xl border border-white/10 bg-white/5 px-4 py-3.5">
+                    <span className="text-xs font-medium text-slate-300">
+                      Estimated Charge
+                    </span>
+                    <span className="text-2xl font-bold text-white tabular-nums">
+                      {formatINR(calculateCharge(estWeight, estService))}
+                    </span>
+                  </div>
+
+                  <Link
+                    to={bookTarget}
+                    className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#2563EB] px-4 py-3 text-sm font-semibold text-white transition hover:bg-blue-500"
+                  >
+                    Book This Shipment
+                    <ArrowRight className="h-4 w-4" />
+                  </Link>
+                </div>
+              </div>
+            </TiltCard3D>
           </motion.div>
         </div>
       </section>
