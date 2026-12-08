@@ -73,8 +73,8 @@ export const BookParcelPage = () => {
       notifyError('Please enter a valid destination city.');
       return;
     }
-    if (!isValidWeight) {
-      notifyError('Parcel weight must be at least 0.1 kg.');
+    if (!isValidWeight || numericWeight > 30) {
+      notifyError('Parcel weight must be between 0.1 kg and 30 kg.');
       return;
     }
 
@@ -222,14 +222,14 @@ export const BookParcelPage = () => {
                     id="parcel-weight"
                     type="number"
                     min="0.1"
-                    max="500"
+                    max="30"
                     step="0.1"
                     required
                     value={weightKg}
                     onChange={(e) => setWeightKg(e.target.value)}
                     className="mt-1.5 w-full rounded-md border border-slate-300 px-3 py-2.5 text-sm text-[#1E293B] tabular-nums focus:border-[#2563EB] focus:outline-none focus:ring-2 focus:ring-blue-500/20"
                   />
-                  <p className="mt-1 text-xs text-slate-500">Minimum weight: 0.1 kg</p>
+                  <p className="mt-1 text-xs text-slate-500">Allowed weight: 0.1 kg – 30 kg</p>
                 </div>
               </div>
 

@@ -1,10 +1,11 @@
 const NodeCache = require('node-cache');
 
-const TTL_SECONDS = Number(process.env.CACHE_TTL_SECONDS) || 60;
+const TTL_SECONDS = 60;
+const HUBS_CACHE_KEY = 'hubs:all';
 
 const cache = new NodeCache({
   stdTTL: TTL_SECONDS,
-  checkperiod: Math.max(15, Math.floor(TTL_SECONDS / 2)),
+  checkperiod: 30,
   useClones: true,
 });
 
@@ -28,9 +29,9 @@ const avg = (arr) => {
   return Number((sum / arr.length).toFixed(3));
 };
 
-const getCached = (key) => cache.get(key);
+const getCached = (key = HUBS_CACHE_KEY) => cache.get(key);
 
-const setCached = (key, value, ttl = TTL_SECONDS) => cache.set(key, value, ttl);
+const setCached = (key = HUBS_CACHE_KEY, value, ttl = TTL_SECONDS) => cache.set(key, value, ttl);
 
 const recordHit = (durationMs) => {
   stats.hits += 1;
@@ -43,10 +44,7 @@ const recordMiss = (durationMs) => {
 };
 
 const invalidateHubCache = () => {
-  const keys = cache.keys().filter((k) => k.startsWith('hub'));
-  if (keys.length) {
-    cache.del(keys);
-  }
+  cache.del(HUBS_CACHE_KEY);
   stats.invalidations += 1;
   stats.lastInvalidatedAt = new Date().toISOString();
 };
@@ -54,6 +52,7 @@ const invalidateHubCache = () => {
 const getCacheStats = () => {
   const total = stats.hits + stats.misses;
   return {
+    cacheKey: HUBS_CACHE_KEY,
     ttlSeconds: TTL_SECONDS,
     keysCount: cache.keys().length,
     hits: stats.hits,
@@ -67,6 +66,8 @@ const getCacheStats = () => {
 };
 
 module.exports = {
+  cache,
+  HUBS_CACHE_KEY,
   getCached,
   setCached,
   recordHit,

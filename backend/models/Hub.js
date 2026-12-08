@@ -1,6 +1,6 @@
 const mongoose = require('mongoose');
 
-const PINCODE_REGEX = /^\d{6}$/;
+const PINCODE_REGEX = /^[0-9]{6}$/;
 
 const hubSchema = new mongoose.Schema(
   {
@@ -22,7 +22,7 @@ const hubSchema = new mongoose.Schema(
       type: String,
       required: [true, 'Pincode is required'],
       trim: true,
-      match: [PINCODE_REGEX, 'Pincode must be a valid 6-digit postal code'],
+      match: [PINCODE_REGEX, 'Pincode must be a valid 6-digit number'],
     },
     isOperational: {
       type: Boolean,

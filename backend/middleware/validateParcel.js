@@ -24,15 +24,16 @@ const validateParcel = (req, res, next) => {
     weightKg === '' ||
     typeof weightKg === 'boolean' ||
     !Number.isFinite(numericWeight) ||
-    numericWeight < 0.1
+    numericWeight < 0.1 ||
+    numericWeight > 30
   ) {
     return res.status(400).json({
       success: false,
-      message: 'Invalid parcel data: weightKg must be a valid number >= 0.1.',
+      message: 'Invalid parcel data: weightKg must be a valid number between 0.1 and 30.',
     });
   }
 
-  if (!['standard', 'express'].includes(serviceType)) {
+  if (serviceType !== undefined && !['standard', 'express'].includes(serviceType)) {
     return res.status(400).json({
       success: false,
       message: 'Invalid parcel data: serviceType must be standard or express.',

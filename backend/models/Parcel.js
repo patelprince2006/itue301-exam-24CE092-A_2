@@ -9,7 +9,7 @@ const statusHistorySchema = new mongoose.Schema(
     },
     updatedBy: {
       type: mongoose.Schema.Types.ObjectId,
-      ref: 'User',
+      ref: 'Customer',
     },
     note: {
       type: String,
@@ -27,48 +27,48 @@ const parcelSchema = new mongoose.Schema(
   {
     trackingId: {
       type: String,
-      required: [true, 'Tracking ID is required'],
+      required: [true, 'trackingId is required'],
       unique: true,
       trim: true,
       uppercase: true,
     },
     customerId: {
       type: mongoose.Schema.Types.ObjectId,
-      ref: 'User',
-      required: [true, 'Customer ID is required'],
+      ref: 'Customer',
+      required: [true, 'customerId is required'],
       index: true,
     },
     originHubId: {
       type: mongoose.Schema.Types.ObjectId,
       ref: 'Hub',
-      required: [true, 'Origin hub is required'],
+      required: [true, 'originHubId is required'],
       index: true,
     },
     destinationCity: {
       type: String,
-      required: [true, 'Destination city is required'],
+      required: [true, 'destinationCity is required'],
       trim: true,
-      minlength: [2, 'Destination city must be at least 2 characters'],
-      maxlength: [80, 'Destination city cannot exceed 80 characters'],
+      minlength: [2, 'destinationCity must be at least 2 characters'],
+      maxlength: [80, 'destinationCity cannot exceed 80 characters'],
     },
     weightKg: {
       type: Number,
-      required: [true, 'Parcel weight is required'],
-      min: [0.1, 'Minimum parcel weight is 0.1 kg'],
-      max: [500, 'Maximum parcel weight is 500 kg'],
+      required: [true, 'weightKg is required'],
+      min: [0.1, 'weightKg must be at least 0.1'],
+      max: [30, 'weightKg cannot exceed 30'],
     },
     serviceType: {
       type: String,
       enum: {
         values: ['standard', 'express'],
-        message: 'Service type must be standard or express',
+        message: 'serviceType must be standard or express',
       },
-      required: [true, 'Service type is required'],
+      default: 'standard',
     },
     charge: {
       type: Number,
-      required: [true, 'Charge is required'],
-      min: [0, 'Charge cannot be negative'],
+      required: [true, 'charge is required'],
+      min: [0, 'charge cannot be negative'],
     },
     status: {
       type: String,
@@ -81,7 +81,7 @@ const parcelSchema = new mongoose.Schema(
     },
     lastUpdatedBy: {
       type: mongoose.Schema.Types.ObjectId,
-      ref: 'User',
+      ref: 'Customer',
       default: null,
     },
     statusHistory: {
@@ -95,6 +95,7 @@ const parcelSchema = new mongoose.Schema(
   }
 );
 
+// Mandatory compound index to optimize customer parcel history queries
 parcelSchema.index({ customerId: 1, createdAt: -1 });
 parcelSchema.index({ status: 1, createdAt: -1 });
 

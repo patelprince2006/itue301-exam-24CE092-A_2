@@ -2,6 +2,7 @@ const mongoose = require('mongoose');
 const Hub = require('../models/Hub');
 const Parcel = require('../models/Parcel');
 const {
+  HUBS_CACHE_KEY,
   getCached,
   setCached,
   recordHit,
@@ -9,44 +10,42 @@ const {
   invalidateHubCache,
   getCacheStats,
 } = require('../services/cacheService');
-const { eventBus } = require('../services/backgroundService');
+const { pushActivity } = require('../services/backgroundService');
 
 const getHubs = async (req, res, next) => {
   const start = process.hrtime.bigint();
   try {
     const onlyOperational = req.query.operational === 'true';
-    const cacheKey = onlyOperational ? 'hubs:operational' : 'hubs:all';
 
-    const cachedHubs = getCached(cacheKey);
-    if (cachedHubs) {
-      const durationMs = Number(process.hrtime.bigint() - start) / 1e6;
-      recordHit(durationMs);
-      res.set('X-Cache', 'HIT');
-      res.set('X-Response-Time', `${durationMs.toFixed(3)}ms`);
-      return res.status(200).json({
-        success: true,
-        cached: true,
-        responseTimeMs: Number(durationMs.toFixed(3)),
-        count: cachedHubs.length,
-        hubs: cachedHubs,
-      });
+    let allHubs = getCached(HUBS_CACHE_KEY);
+    let isHit = true;
+
+    if (!allHubs) {
+      isHit = false;
+      allHubs = await Hub.find()
+        .select('name city pincode isOperational')
+        .sort({ city: 1, name: 1 })
+        .lean();
+      setCached(HUBS_CACHE_KEY, allHubs);
     }
 
-    const filter = onlyOperational ? { isOperational: true } : {};
-    const hubs = await Hub.find(filter)
-      .select('name city pincode isOperational')
-      .sort({ city: 1, name: 1 })
-      .lean();
+    const hubs = onlyOperational
+      ? allHubs.filter((hub) => hub.isOperational)
+      : allHubs;
 
-    setCached(cacheKey, hubs);
     const durationMs = Number(process.hrtime.bigint() - start) / 1e6;
-    recordMiss(durationMs);
-    res.set('X-Cache', 'MISS');
+    if (isHit) {
+      recordHit(durationMs);
+      res.set('X-Cache', 'HIT');
+    } else {
+      recordMiss(durationMs);
+      res.set('X-Cache', 'MISS');
+    }
     res.set('X-Response-Time', `${durationMs.toFixed(3)}ms`);
 
     return res.status(200).json({
       success: true,
-      cached: false,
+      cached: isHit,
       responseTimeMs: Number(durationMs.toFixed(3)),
       count: hubs.length,
       hubs,
@@ -57,28 +56,12 @@ const getHubs = async (req, res, next) => {
 };
 
 const getHubById = async (req, res, next) => {
-  const start = process.hrtime.bigint();
   try {
     const { id } = req.params;
     if (!mongoose.Types.ObjectId.isValid(id)) {
       return res.status(400).json({
         success: false,
-        message: 'Invalid hub ID.',
-      });
-    }
-
-    const cacheKey = `hub:${id}`;
-    const cachedHub = getCached(cacheKey);
-    if (cachedHub) {
-      const durationMs = Number(process.hrtime.bigint() - start) / 1e6;
-      recordHit(durationMs);
-      res.set('X-Cache', 'HIT');
-      res.set('X-Response-Time', `${durationMs.toFixed(3)}ms`);
-      return res.status(200).json({
-        success: true,
-        cached: true,
-        responseTimeMs: Number(durationMs.toFixed(3)),
-        hub: cachedHub,
+        message: 'Invalid resource ID',
       });
     }
 
@@ -90,16 +73,8 @@ const getHubById = async (req, res, next) => {
       });
     }
 
-    setCached(cacheKey, hub);
-    const durationMs = Number(process.hrtime.bigint() - start) / 1e6;
-    recordMiss(durationMs);
-    res.set('X-Cache', 'MISS');
-    res.set('X-Response-Time', `${durationMs.toFixed(3)}ms`);
-
     return res.status(200).json({
       success: true,
-      cached: false,
-      responseTimeMs: Number(durationMs.toFixed(3)),
       hub,
     });
   } catch (err) {
@@ -110,13 +85,6 @@ const getHubById = async (req, res, next) => {
 const createHub = async (req, res, next) => {
   try {
     const { name, city, pincode, isOperational } = req.body;
-    if (!name || !city || !pincode) {
-      return res.status(400).json({
-        success: false,
-        message: 'Hub name, city, and pincode are required.',
-      });
-    }
-
     const hub = await Hub.create({
       name,
       city,
@@ -125,12 +93,10 @@ const createHub = async (req, res, next) => {
     });
 
     invalidateHubCache();
-    eventBus.emit('hub:mutated', {
-      action: 'created',
-      hubName: hub.name,
-      city: hub.city,
-      pincode: hub.pincode,
-      adminEmail: req.user?.id,
+    pushActivity({
+      type: 'hub_updated',
+      title: `Hub ${hub.name} created`,
+      detail: `${hub.city} (${hub.pincode}) — hubs:all cache invalidated`,
     });
 
     return res.status(201).json({
@@ -165,12 +131,10 @@ const updateHub = async (req, res, next) => {
     }
 
     invalidateHubCache();
-    eventBus.emit('hub:mutated', {
-      action: 'updated',
-      hubName: hub.name,
-      city: hub.city,
-      pincode: hub.pincode,
-      adminEmail: req.user?.id,
+    pushActivity({
+      type: 'hub_updated',
+      title: `Hub ${hub.name} updated`,
+      detail: `${hub.city} (${hub.pincode}) — hubs:all cache invalidated`,
     });
 
     return res.status(200).json({
@@ -189,7 +153,7 @@ const toggleHubStatus = async (req, res, next) => {
     if (!mongoose.Types.ObjectId.isValid(id)) {
       return res.status(400).json({
         success: false,
-        message: 'Invalid hub ID.',
+        message: 'Invalid resource ID',
       });
     }
 
@@ -205,12 +169,10 @@ const toggleHubStatus = async (req, res, next) => {
     await hub.save();
 
     invalidateHubCache();
-    eventBus.emit('hub:mutated', {
-      action: hub.isOperational ? 'activated' : 'deactivated',
-      hubName: hub.name,
-      city: hub.city,
-      pincode: hub.pincode,
-      adminEmail: req.user?.id,
+    pushActivity({
+      type: 'hub_updated',
+      title: `Hub ${hub.name} ${hub.isOperational ? 'activated' : 'deactivated'}`,
+      detail: `${hub.city} (${hub.pincode}) — hubs:all cache invalidated`,
     });
 
     return res.status(200).json({
@@ -248,12 +210,10 @@ const deleteHub = async (req, res, next) => {
     }
 
     invalidateHubCache();
-    eventBus.emit('hub:mutated', {
-      action: 'deleted',
-      hubName: hub.name,
-      city: hub.city,
-      pincode: hub.pincode,
-      adminEmail: req.user?.id,
+    pushActivity({
+      type: 'hub_updated',
+      title: `Hub ${hub.name} deleted`,
+      detail: `${hub.city} (${hub.pincode}) — hubs:all cache invalidated`,
     });
 
     return res.status(200).json({

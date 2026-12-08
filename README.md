@@ -393,3 +393,102 @@ All 25 test cases were executed against the live Express + MongoDB server:
 ### Richardson Maturity Model
 - **Level 2 – HTTP Verbs and Resources**: The SwiftParcel API uses resource-based URLs (`/api/v1/auth`, `/api/v1/hubs`, `/api/v1/parcels`) and appropriate HTTP methods such as `GET`, `POST`, and `PATCH`, with meaningful HTTP response codes (`200`, `201`, `400`, `401`, `403`, `404`, `409`, `500`).
 - **Level 3 is not claimed**: The API does not yet implement HATEOAS hypermedia links that guide clients through available actions.
+
+---
+
+## Task 4 – MongoDB + Mongoose
+
+### MongoDB Connection & Collections
+- Connection is managed in `backend/config/db.js` via `mongoose.connect(process.env.MONGO_URI)` (`mongodb://127.0.0.1:27017/swiftparcel`).
+- `backend/server.js` awaits `connectDB()` before calling `app.listen()`, ensuring requests are never accepted before MongoDB connects.
+- Database `swiftparcel` uses three reconciled collections: **`Customer`**, **`Hub`**, and **`Parcel`** (all configured with `{ timestamps: true }`).
+
+### Mongoose Schemas & Validation
+1. **`Customer` (`backend/models/Customer.js`)**:
+   - `name` (`String`, required), `email` (`String`, required, unique, lowercase), `password` (`String`, required, `select: false`, hashed via `bcryptjs` pre-save hook), `phone` (`String`), `role` (`'customer' | 'agent' | 'admin'`, default `'customer'`).
+   - Login explicitly queries `.select('+password')`; `toJSON` strips `password` and `__v`. Public `/auth/register` always assigns `role: 'customer'`.
+2. **`Hub` (`backend/models/Hub.js`)**:
+   - `name` (`String`, required), `city` (`String`, required), `pincode` (`String`, required, validated with `/^[0-9]{6}$/`), `isOperational` (`Boolean`, default `true`).
+3. **`Parcel` (`backend/models/Parcel.js`)**:
+   - `trackingId` (`String`, required, unique), `customerId` (`ObjectId`, ref `'Customer'`, required), `originHubId` (`ObjectId`, ref `'Hub'`, required), `destinationCity` (`String`, required), `weightKg` (`Number`, required, `min: 0.1`, `max: 30`), `serviceType` (`'standard' | 'express'`, default `'standard'`), `charge` (`Number`, `min: 0`), `status` (`'booked' | 'in-transit' | 'out-for-delivery' | 'delivered' | 'cancelled'`, default `'booked'`).
+   - **Mandatory Compound Index**: `parcelSchema.index({ customerId: 1, createdAt: -1 })` optimizes `GET /api/v1/parcels/my` customer history queries (populated via `.populate('originHubId', 'name city')`).
+
+### Hub Seeding & MongoDB Compass Verification
+- Run `node seed/seedHubs.js` inside `backend/` to idempotently insert the 3 regional hubs (`Ahmedabad Central Hub` `380001` active, `Surat Distribution Hub` `395003` active, `Vadodara Regional Hub` `390001` inactive) without creating duplicates on re-runs, then close the connection.
+- **Verify in MongoDB Compass**: Connect to `mongodb://127.0.0.1:27017`, open database `swiftparcel`, inspect collections `Customer`, `Hub`, and `Parcel`, and check the **Indexes** tab on `Parcel` to confirm `customerId_1_createdAt_-1`.
+
+### Business Rules
+- **Server-Side Pricing (`backend/utils/calculateCharge.js`)**: `Standard = Math.round(50 + 20 × weightKg)`, `Express = Math.round((50 + 20 × weightKg) × 1.5)`. Any client-supplied `charge` is ignored.
+- **Unique Tracking ID (`backend/utils/generateTrackingId.js`)**: Generates `SP` + millisecond timestamp + 2 random digits (e.g. `SP179671868148899`) with existence checks and duplicate-key retry handling.
+- **Booking (`POST /api/v1/parcels`)**: Validates payload, verifies `originHubId` exists and `isOperational === true` (returns `400` if missing or inactive), computes charge, saves parcel, and emits `parcel-booked`.
+- **Cancellation (`PATCH /api/v1/parcels/:id/cancel`)**: Owner-only (`403` for other customers, `404` if missing), allowed only when `status === 'booked'` (`400` otherwise).
+- **Forward-Only Status Transitions (`PATCH /api/v1/parcels/:id/status`)**: Agent-only using `FLOW = ['booked', 'in-transit', 'out-for-delivery', 'delivered']` where `newIndex === currentIndex + 1`, persisted via atomic `findOneAndUpdate({ _id, status: previousStatus }, ...)` to prevent concurrent overwrites.
+
+### Mongoose Error Handling (`backend/middleware/errorHandler.js`)
+- `ValidationError` → HTTP `400` `{ success: false, message: "Validation failed", errors: [...] }`
+- Duplicate key (`11000`) → HTTP `409` (`"Email already registered"` or `"Duplicate value for <field>"`)
+- `CastError` → HTTP `400` `{ success: false, message: "Invalid resource ID" }`
+- Unexpected error → HTTP `500` `{ success: false, message: "Internal server error" }`
+
+**Actual Database Error Example Captured:**
+- Inserting a `Hub` with invalid 3-digit pincode `'123'` triggered Mongoose `ValidationError`:
+  ```json
+  {
+    "success": false,
+    "message": "Validation failed",
+    "errors": ["Pincode must be a valid 6-digit number"]
+  }
+  ```
+- Registering an existing email (`customer@swiftparcel.dev`) returned HTTP `409`:
+  ```json
+  {
+    "success": false,
+    "message": "Email already registered"
+  }
+  ```
+
+---
+
+## Task 5 – Caching
+
+- Implemented in `backend/services/cacheService.js` using `node-cache` with a **60-second TTL** (`stdTTL: 60`) and single cache key **`hubs:all`**.
+- `GET /api/v1/hubs` returns `X-Cache: MISS` after querying MongoDB and storing `hubs:all`, and `X-Cache: HIT` on subsequent cached reads.
+- `PATCH /api/v1/hubs/:id` updates `isOperational` in MongoDB and only then calls `cache.del('hubs:all')`, forcing the next `GET /api/v1/hubs` to return `X-Cache: MISS` with fresh hub data.
+
+### Measured `GET /api/v1/hubs` Response Times (3 MISS + 3 HIT)
+Measured locally against `127.0.0.1:27017` (invalidating `hubs:all` via `PATCH /api/v1/hubs/:id` before MISS 2 and MISS 3):
+
+| Request | Cache Status | Server Response Time | Client Round-Trip |
+|---|---|---|---|
+| MISS 1 | `MISS` | `3.547 ms` | `6.02 ms` |
+| MISS 2 | `MISS` | `1.806 ms` | `3.46 ms` |
+| MISS 3 | `MISS` | `1.161 ms` | `2.27 ms` |
+| HIT 1 | `HIT` | `0.104 ms` | `1.06 ms` |
+| HIT 2 | `HIT` | `0.036 ms` | `1.08 ms` |
+| HIT 3 | `HIT` | `0.059 ms` | `1.16 ms` |
+
+- **Average MISS:** `(3.547 + 1.806 + 1.161) / 3 = 2.171 ms` (client round-trip: `3.92 ms`)
+- **Average HIT:** `(0.104 + 0.036 + 0.059) / 3 = 0.066 ms` (client round-trip: `1.10 ms`)
+- **Interpretation:** Cached requests respond significantly faster because the server returns frequently requested hub data directly from in-memory `node-cache` rather than executing a MongoDB query on every request.
+
+---
+
+## Task 5 – Event-Driven Processing
+
+- **Shared Emitter (`backend/events/parcelEvents.js`)**: Exports a single shared `ParcelEvents` instance extending `node:events` `EventEmitter`.
+- **Async Listener (`backend/listeners/notificationListener.js`)**: Registered once at startup in `backend/server.js`; listens for `'parcel-booked'` (`{ trackingId, destinationCity, customerEmail }`), logs `[NOTIFY] start`, awaits a simulated 2-second SMS delay, logs `[NOTIFY] done`, and wraps execution in `try/catch` + `error` listener so failures never crash the server.
+- **Non-Blocking Booking**: `POST /api/v1/parcels` emits `'parcel-booked'` after saving the parcel and returns HTTP `201` immediately without awaiting the 2-second simulation.
+
+### Actual Captured Terminal Sequence
+```text
+[POST] [/api/v1/parcels] [201] [12 ms]
+[NOTIFY] start - 2026-12-08T08:31:21.498Z - SP179671868148899
+[NOTIFY] done - 2026-12-08T08:31:23.503Z - SP179671868148899
+```
+The HTTP `201` response completed in `12 ms`, while the simulated notification finished asynchronously `2.005` seconds later.
+
+---
+
+## Task 5 – Scaling Analysis
+
+Running three SwiftParcel instances behind a load balancer breaks `node-cache` because each instance holds an isolated local cache—invalidating `hubs:all` on Instance A leaves stale hub data on Instances B and C—and breaks in-process `EventEmitter` because events stay trapped in the emitting process and are lost on crashes. To maintain stateless backend services where any instance can handle any request consistently, replace `node-cache` with a shared **Redis** cache (centralized invalidation) and replace `EventEmitter` with a durable message queue (**RabbitMQ** or **Redis-based queues** like BullMQ) consumed by dedicated background workers.

@@ -1,7 +1,7 @@
 require('dotenv').config();
 const mongoose = require('mongoose');
 const connectDB = require('../config/db');
-const User = require('../models/User');
+const Customer = require('../models/Customer');
 const Hub = require('../models/Hub');
 const Parcel = require('../models/Parcel');
 const { calculateCharge } = require('../utils/calculateCharge');
@@ -10,13 +10,19 @@ const seedDatabase = async () => {
   try {
     await connectDB();
 
+    // Drop legacy User collection if present from earlier revision
+    const collections = await mongoose.connection.db.listCollections({ name: 'User' }).toArray();
+    if (collections.length > 0) {
+      await mongoose.connection.db.dropCollection('User');
+    }
+
     await Promise.all([
       Parcel.deleteMany({}),
       Hub.deleteMany({}),
-      User.deleteMany({}),
+      Customer.deleteMany({}),
     ]);
 
-    const users = await User.create([
+    const customers = await Customer.create([
       {
         name: 'Aarav Sharma',
         email: 'customer@swiftparcel.dev',
@@ -61,9 +67,27 @@ const seedDatabase = async () => {
       },
     ]);
 
-    const [aarav, priya, rohan, vikram, neha] = users;
+    const [aarav, priya, rohan, vikram, neha] = customers;
 
     const hubs = await Hub.create([
+      {
+        name: 'Ahmedabad Central Hub',
+        city: 'Ahmedabad',
+        pincode: '380001',
+        isOperational: true,
+      },
+      {
+        name: 'Surat Distribution Hub',
+        city: 'Surat',
+        pincode: '395003',
+        isOperational: true,
+      },
+      {
+        name: 'Vadodara Regional Hub',
+        city: 'Vadodara',
+        pincode: '390001',
+        isOperational: false,
+      },
       {
         name: 'Mumbai Central Logistics Hub',
         city: 'Mumbai',
@@ -82,66 +106,42 @@ const seedDatabase = async () => {
         pincode: '560001',
         isOperational: true,
       },
-      {
-        name: 'Pune West Express Terminal',
-        city: 'Pune',
-        pincode: '411004',
-        isOperational: true,
-      },
-      {
-        name: 'Hyderabad Deccan Dispatch Hub',
-        city: 'Hyderabad',
-        pincode: '500001',
-        isOperational: true,
-      },
-      {
-        name: 'Chennai Port Freight Node',
-        city: 'Chennai',
-        pincode: '600001',
-        isOperational: true,
-      },
-      {
-        name: 'Ahmedabad West Annex',
-        city: 'Ahmedabad',
-        pincode: '380009',
-        isOperational: false,
-      },
     ]);
 
-    const [mumbaiHub, delhiHub, blrHub, puneHub, hydHub, chennaiHub] = hubs;
+    const [ahmHub, suratHub, _vadodaraHub, mumbaiHub, delhiHub, blrHub] = hubs;
 
     const parcelSeeds = [
       {
-        trackingId: 'SP-20261208-A1B2C3',
+        trackingId: 'SP1765180000101',
         customerId: aarav._id,
-        originHubId: mumbaiHub._id,
-        destinationCity: 'Bengaluru',
+        originHubId: ahmHub._id,
+        destinationCity: 'Surat',
         weightKg: 2.0,
         serviceType: 'standard',
         charge: calculateCharge(2.0, 'standard'),
         status: 'booked',
         lastUpdatedBy: aarav._id,
         statusHistory: [
-          { status: 'booked', updatedBy: aarav._id, note: 'Booked at Mumbai Central Logistics Hub' },
+          { status: 'booked', updatedBy: aarav._id, note: 'Booked at Ahmedabad Central Hub' },
         ],
       },
       {
-        trackingId: 'SP-20261208-D4E5F6',
+        trackingId: 'SP1765180000102',
         customerId: aarav._id,
-        originHubId: puneHub._id,
-        destinationCity: 'New Delhi',
+        originHubId: suratHub._id,
+        destinationCity: 'Mumbai',
         weightKg: 2.0,
         serviceType: 'express',
         charge: calculateCharge(2.0, 'express'),
         status: 'in-transit',
         lastUpdatedBy: vikram._id,
         statusHistory: [
-          { status: 'booked', updatedBy: aarav._id, note: 'Booked at Pune West Express Terminal' },
-          { status: 'in-transit', updatedBy: vikram._id, note: 'Dispatched on Pune-Delhi air cargo' },
+          { status: 'booked', updatedBy: aarav._id, note: 'Booked at Surat Distribution Hub' },
+          { status: 'in-transit', updatedBy: vikram._id, note: 'Dispatched via express corridor' },
         ],
       },
       {
-        trackingId: 'SP-20261207-G7H8I9',
+        trackingId: 'SP1765180000103',
         customerId: aarav._id,
         originHubId: blrHub._id,
         destinationCity: 'Hyderabad',
@@ -157,7 +157,7 @@ const seedDatabase = async () => {
         ],
       },
       {
-        trackingId: 'SP-20261205-J1K2L3',
+        trackingId: 'SP1765180000104',
         customerId: aarav._id,
         originHubId: delhiHub._id,
         destinationCity: 'Jaipur',
@@ -174,10 +174,10 @@ const seedDatabase = async () => {
         ],
       },
       {
-        trackingId: 'SP-20261206-M4N5O6',
+        trackingId: 'SP1765180000105',
         customerId: aarav._id,
         originHubId: mumbaiHub._id,
-        destinationCity: 'Surat',
+        destinationCity: 'Pune',
         weightKg: 3.0,
         serviceType: 'standard',
         charge: calculateCharge(3.0, 'standard'),
@@ -189,49 +189,34 @@ const seedDatabase = async () => {
         ],
       },
       {
-        trackingId: 'SP-20261208-P7Q8R9',
+        trackingId: 'SP1765180000106',
         customerId: priya._id,
-        originHubId: chennaiHub._id,
-        destinationCity: 'Kochi',
+        originHubId: mumbaiHub._id,
+        destinationCity: 'Ahmedabad',
         weightKg: 5.0,
         serviceType: 'express',
         charge: calculateCharge(5.0, 'express'),
         status: 'booked',
         lastUpdatedBy: priya._id,
         statusHistory: [
-          { status: 'booked', updatedBy: priya._id, note: 'Booked at Chennai Port Freight Node' },
+          { status: 'booked', updatedBy: priya._id, note: 'Booked at Mumbai Central Logistics Hub' },
         ],
       },
       {
-        trackingId: 'SP-20261207-S1T2U3',
-        customerId: priya._id,
-        originHubId: hydHub._id,
-        destinationCity: 'Mumbai',
-        weightKg: 6.0,
-        serviceType: 'standard',
-        charge: calculateCharge(6.0, 'standard'),
-        status: 'delivered',
-        lastUpdatedBy: neha._id,
-        statusHistory: [
-          { status: 'booked', updatedBy: priya._id, note: 'Booked at Hyderabad Deccan Dispatch Hub' },
-          { status: 'in-transit', updatedBy: neha._id, note: 'In transit to Mumbai' },
-          { status: 'out-for-delivery', updatedBy: neha._id, note: 'Out for delivery' },
-          { status: 'delivered', updatedBy: neha._id, note: 'Delivered to Mumbai office' },
-        ],
-      },
-      {
-        trackingId: 'SP-20261208-V4W5X6',
+        trackingId: 'SP1765180000107',
         customerId: rohan._id,
         originHubId: delhiHub._id,
         destinationCity: 'Chandigarh',
-        weightKg: 1.2,
-        serviceType: 'express',
-        charge: calculateCharge(1.2, 'express'),
-        status: 'in-transit',
-        lastUpdatedBy: vikram._id,
+        weightKg: 1.0,
+        serviceType: 'standard',
+        charge: calculateCharge(1.0, 'standard'),
+        status: 'delivered',
+        lastUpdatedBy: neha._id,
         statusHistory: [
           { status: 'booked', updatedBy: rohan._id, note: 'Booked at Delhi NCR Sorting Center' },
-          { status: 'in-transit', updatedBy: vikram._id, note: 'Dispatched via express corridor' },
+          { status: 'in-transit', updatedBy: neha._id, note: 'In transit' },
+          { status: 'out-for-delivery', updatedBy: neha._id, note: 'Out for delivery' },
+          { status: 'delivered', updatedBy: neha._id, note: 'Delivered' },
         ],
       },
     ];
@@ -239,7 +224,7 @@ const seedDatabase = async () => {
     await Parcel.insertMany(parcelSeeds);
 
     console.log('Seed completed successfully:');
-    console.log(`- Users created: ${users.length}`);
+    console.log(`- Customers created: ${customers.length}`);
     console.log(`- Hubs created: ${hubs.length}`);
     console.log(`- Parcels created: ${parcelSeeds.length}`);
 

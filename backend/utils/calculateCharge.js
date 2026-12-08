@@ -10,8 +10,8 @@ const EXPRESS_MULTIPLIER = 1.5;
  */
 const calculateCharge = (weightKg, serviceType = 'standard') => {
   const weight = Number(weightKg);
-  if (Number.isNaN(weight) || weight < 0.1) {
-    throw new Error('Parcel weight must be at least 0.1 kg.');
+  if (!Number.isFinite(weight) || weight < 0.1 || weight > 30) {
+    throw new Error('Parcel weight must be between 0.1 kg and 30 kg.');
   }
   const base = BASE_CHARGE + PER_KG_CHARGE * weight;
   const total = serviceType === 'express' ? base * EXPRESS_MULTIPLIER : base;

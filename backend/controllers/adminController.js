@@ -1,4 +1,4 @@
-const User = require('../models/User');
+const Customer = require('../models/Customer');
 const Hub = require('../models/Hub');
 const Parcel = require('../models/Parcel');
 const { getCacheStats } = require('../services/cacheService');
@@ -14,7 +14,7 @@ const getDashboardStats = async (_req, res, next) => {
       revenueBreakdown,
       recentBookings,
     ] = await Promise.all([
-      User.aggregate([{ $group: { _id: '$role', count: { $sum: 1 } } }]),
+      Customer.aggregate([{ $group: { _id: '$role', count: { $sum: 1 } } }]),
       Hub.countDocuments(),
       Hub.countDocuments({ isOperational: true }),
       Parcel.aggregate([{ $group: { _id: '$status', count: { $sum: 1 } } }]),
@@ -92,7 +92,7 @@ const getAllUsers = async (req, res, next) => {
       filter.role = req.query.role;
     }
 
-    const users = await User.find(filter).select('-password').sort({ createdAt: -1 });
+    const users = await Customer.find(filter).select('-password').sort({ createdAt: -1 });
     return res.status(200).json({
       success: true,
       count: users.length,
@@ -120,15 +120,15 @@ const createUser = async (req, res, next) => {
       });
     }
 
-    const existing = await User.findOne({ email: email.toLowerCase().trim() });
+    const existing = await Customer.findOne({ email: email.toLowerCase().trim() });
     if (existing) {
       return res.status(409).json({
         success: false,
-        message: 'A user with this email already exists.',
+        message: 'Email already registered',
       });
     }
 
-    const user = await User.create({ name, email, phone, password, role });
+    const user = await Customer.create({ name, email, phone, password, role });
     return res.status(201).json({
       success: true,
       message: `${role.charAt(0).toUpperCase() + role.slice(1)} account created successfully.`,
@@ -154,7 +154,7 @@ const updateUser = async (req, res, next) => {
     if (phone !== undefined) updates.phone = phone;
     if (role !== undefined) updates.role = role;
 
-    const user = await User.findByIdAndUpdate(req.params.id, updates, {
+    const user = await Customer.findByIdAndUpdate(req.params.id, updates, {
       returnDocument: 'after',
       runValidators: true,
     }).select('-password');
@@ -193,7 +193,7 @@ const deleteUser = async (req, res, next) => {
       });
     }
 
-    const deleted = await User.findByIdAndDelete(req.params.id);
+    const deleted = await Customer.findByIdAndDelete(req.params.id);
     if (!deleted) {
       return res.status(404).json({
         success: false,

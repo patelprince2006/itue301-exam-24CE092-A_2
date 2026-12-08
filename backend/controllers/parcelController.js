@@ -1,25 +1,13 @@
 const mongoose = require('mongoose');
 const Parcel = require('../models/Parcel');
 const Hub = require('../models/Hub');
+const Customer = require('../models/Customer');
 const { calculateCharge } = require('../utils/calculateCharge');
 const generateTrackingId = require('../utils/generateTrackingId');
-const { eventBus } = require('../services/backgroundService');
+const parcelEvents = require('../events/parcelEvents');
+const { pushActivity } = require('../services/backgroundService');
 
-const ALLOWED_STATUS_TRANSITIONS = {
-  booked: ['in-transit'],
-  'in-transit': ['out-for-delivery'],
-  'out-for-delivery': ['delivered'],
-  delivered: [],
-  cancelled: [],
-};
-
-const VALID_STATUSES = [
-  'booked',
-  'in-transit',
-  'out-for-delivery',
-  'delivered',
-  'cancelled',
-];
+const FLOW = ['booked', 'in-transit', 'out-for-delivery', 'delivered'];
 
 const findParcelByIdentifier = async (identifier) => {
   if (mongoose.Types.ObjectId.isValid(identifier)) {
@@ -31,64 +19,75 @@ const findParcelByIdentifier = async (identifier) => {
 
 const bookParcel = async (req, res, next) => {
   try {
-    const { originHubId, destinationCity, weightKg, serviceType } = req.body;
+    const { originHubId, destinationCity, weightKg } = req.body;
+    const serviceType = req.body.serviceType || 'standard';
     const numericWeight = Number(weightKg);
 
     const originHub = await Hub.findById(originHubId);
-    if (!originHub) {
-      return res.status(404).json({
-        success: false,
-        message: 'Selected origin hub does not exist.',
-      });
-    }
-
-    if (!originHub.isOperational) {
+    if (!originHub || !originHub.isOperational) {
       return res.status(400).json({
         success: false,
-        message: 'Selected origin hub is currently inactive. Please select an operational hub.',
+        message: 'Selected origin hub is invalid or currently inactive.',
       });
     }
 
-    // Backend independently computes charge rather than trusting client input
+    // Server-side charge calculation (ignores any client-supplied charge)
     const computedCharge = calculateCharge(numericWeight, serviceType);
 
-    let trackingId = generateTrackingId();
+    let parcel = null;
+    let lastError = null;
+
     for (let attempt = 0; attempt < 5; attempt += 1) {
+      let trackingId = generateTrackingId();
       // eslint-disable-next-line no-await-in-loop
-      const exists = await Parcel.exists({ trackingId });
-      if (!exists) break;
-      trackingId = generateTrackingId();
+      while (await Parcel.exists({ trackingId })) {
+        trackingId = generateTrackingId();
+      }
+
+      try {
+        // eslint-disable-next-line no-await-in-loop
+        parcel = await Parcel.create({
+          trackingId,
+          customerId: req.user.id,
+          originHubId: originHub._id,
+          destinationCity: destinationCity.trim(),
+          weightKg: numericWeight,
+          serviceType,
+          charge: computedCharge,
+          status: 'booked',
+          lastUpdatedBy: req.user.id,
+          statusHistory: [
+            {
+              status: 'booked',
+              updatedBy: req.user.id,
+              note: `Booked at ${originHub.name} (${originHub.city})`,
+            },
+          ],
+        });
+        break;
+      } catch (err) {
+        if (err.code === 11000 && err.keyPattern?.trackingId) {
+          lastError = err;
+          // Retry with a newly generated trackingId on collision
+        } else {
+          throw err;
+        }
+      }
     }
 
-    const parcel = await Parcel.create({
-      trackingId,
-      customerId: req.user.id,
-      originHubId: originHub._id,
-      destinationCity: destinationCity.trim(),
-      weightKg: numericWeight,
-      serviceType,
-      charge: computedCharge,
-      status: 'booked',
-      lastUpdatedBy: req.user.id,
-      statusHistory: [
-        {
-          status: 'booked',
-          updatedBy: req.user.id,
-          note: `Booked at ${originHub.name} (${originHub.city})`,
-        },
-      ],
-    });
+    if (!parcel) {
+      throw lastError || new Error('Failed to generate unique tracking ID');
+    }
 
-    await parcel.populate('originHubId', 'name city pincode isOperational');
+    await parcel.populate('originHubId', 'name city');
 
-    eventBus.emit('parcel:booked', {
-      parcelId: parcel._id,
+    const customer = await Customer.findById(req.user.id).select('email').lean();
+
+    // Non-blocking EventEmitter dispatch (do not await before sending HTTP 201)
+    parcelEvents.emit('parcel-booked', {
       trackingId: parcel.trackingId,
-      customerEmail: req.user.id,
       destinationCity: parcel.destinationCity,
-      weightKg: parcel.weightKg,
-      serviceType: parcel.serviceType,
-      charge: parcel.charge,
+      customerEmail: customer?.email || 'unknown@swiftparcel.dev',
     });
 
     return res.status(201).json({
@@ -104,7 +103,7 @@ const bookParcel = async (req, res, next) => {
 const getMyParcels = async (req, res, next) => {
   try {
     const parcels = await Parcel.find({ customerId: req.user.id })
-      .populate('originHubId', 'name city pincode isOperational')
+      .populate('originHubId', 'name city')
       .sort({ createdAt: -1 });
 
     return res.status(200).json({
@@ -238,7 +237,7 @@ const cancelParcel = async (req, res, next) => {
         },
       },
       { returnDocument: 'after' }
-    ).populate('originHubId', 'name city pincode isOperational');
+    ).populate('originHubId', 'name city');
 
     if (!updated) {
       return res.status(409).json({
@@ -247,10 +246,10 @@ const cancelParcel = async (req, res, next) => {
       });
     }
 
-    eventBus.emit('parcel:cancelled', {
-      trackingId: updated.trackingId,
-      cancelledBy: req.user.role,
-      actorEmail: req.user.id,
+    pushActivity({
+      type: 'parcel_cancelled',
+      title: `Parcel ${updated.trackingId} cancelled`,
+      detail: `Booking cancelled by ${req.user.role}`,
     });
 
     return res.status(200).json({
@@ -266,10 +265,10 @@ const cancelParcel = async (req, res, next) => {
 const updateParcelStatus = async (req, res, next) => {
   try {
     const { status: newStatus, expectedCurrentStatus, note } = req.body;
-    if (!newStatus || !VALID_STATUSES.includes(newStatus)) {
+    if (!newStatus) {
       return res.status(400).json({
         success: false,
-        message: 'Valid target parcel status is required.',
+        message: 'Target status is required.',
       });
     }
 
@@ -288,19 +287,29 @@ const updateParcelStatus = async (req, res, next) => {
       });
     }
 
-    const allowedNext = ALLOWED_STATUS_TRANSITIONS[parcel.status] || [];
-    if (!allowedNext.includes(newStatus)) {
+    const currentIndex = FLOW.indexOf(parcel.status);
+    const newIndex = FLOW.indexOf(newStatus);
+
+    if (currentIndex === -1) {
       return res.status(400).json({
         success: false,
-        message:
-          allowedNext.length > 0
-            ? `Invalid status transition from '${parcel.status}' to '${newStatus}'. Allowed next status: '${allowedNext.join(', ')}'.`
-            : `Parcel is already '${parcel.status}' and cannot be updated further.`,
+        message: `Parcel is currently '${parcel.status}' and cannot be updated further.`,
+      });
+    }
+
+    if (newIndex === -1 || newIndex !== currentIndex + 1) {
+      const nextAllowed = FLOW[currentIndex + 1];
+      return res.status(400).json({
+        success: false,
+        message: nextAllowed
+          ? `Invalid status transition from '${parcel.status}' to '${newStatus}'. Next allowed status is '${nextAllowed}'.`
+          : `Parcel is already '${parcel.status}' and cannot be updated further.`,
       });
     }
 
     const previousStatus = parcel.status;
 
+    // Atomic conditional update prevents concurrent overwrites
     const updated = await Parcel.findOneAndUpdate(
       { _id: parcel._id, status: previousStatus },
       {
@@ -329,12 +338,10 @@ const updateParcelStatus = async (req, res, next) => {
       });
     }
 
-    eventBus.emit('parcel:statusUpdated', {
-      trackingId: updated.trackingId,
-      previousStatus,
-      newStatus,
-      agentName: updated.lastUpdatedBy?.name || 'Agent',
-      agentEmail: req.user.id,
+    pushActivity({
+      type: 'status_updated',
+      title: `Parcel ${updated.trackingId} marked ${newStatus}`,
+      detail: `Transitioned from ${previousStatus} to ${newStatus} by ${updated.lastUpdatedBy?.name || 'Agent'}`,
     });
 
     return res.status(200).json({
