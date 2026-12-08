@@ -63,11 +63,22 @@ export const LoginPage = () => {
   };
 
   return (
-    <div className="min-h-screen bg-[#F5F7FA] lg:grid lg:grid-cols-12">
+    <div className="min-h-screen bg-gradient-to-br from-[#081426] via-[#0F2440] to-[#142B45] lg:grid lg:grid-cols-12">
       {/* Left Enterprise Overview Panel */}
-      <div className="flex flex-col justify-between bg-[#142B45] px-6 py-10 text-white sm:px-12 lg:col-span-6 lg:px-14 lg:py-12">
-        <div>
-          <BrandLogo light />
+      <div className="relative flex flex-col justify-between overflow-hidden px-6 py-10 text-white sm:px-12 lg:col-span-6 lg:px-14 lg:py-12">
+        <div className="pointer-events-none absolute -left-20 top-20 h-72 w-72 rounded-full bg-blue-500/20 blur-3xl" />
+        <div className="relative">
+          <div className="flex items-center justify-between">
+            <Link to="/">
+              <BrandLogo light />
+            </Link>
+            <Link
+              to="/"
+              className="rounded-lg border border-white/20 bg-white/10 px-3 py-1.5 text-xs font-semibold text-sky-200 backdrop-blur-md hover:bg-white/20"
+            >
+              ← 3D Home
+            </Link>
+          </div>
 
           <div className="mt-12 max-w-lg">
             <p className="text-xs font-semibold uppercase tracking-widest text-blue-300">
@@ -134,8 +145,8 @@ export const LoginPage = () => {
       </div>
 
       {/* Right Sign-In Form */}
-      <div className="flex flex-col justify-center px-6 py-12 sm:px-12 lg:col-span-6 lg:px-16">
-        <div className="mx-auto w-full max-w-md rounded-lg border border-slate-200 bg-white p-8 shadow-xs">
+      <div className="flex flex-col justify-center bg-[#F5F7FA]/95 px-6 py-12 sm:px-12 lg:col-span-6 lg:px-16">
+        <div className="glass-panel mx-auto w-full max-w-md rounded-2xl p-8 shadow-xl shadow-slate-900/5">
           <div>
             <h2 className="text-2xl font-bold tracking-tight text-[#142B45]">
               Sign in to SwiftParcel

@@ -9,8 +9,10 @@ import {
   Truck,
 } from 'lucide-react';
 import { CustomerLayout } from '../layouts/CustomerLayout';
-import { LoadingSpinner } from '../components/LoadingSpinner';
+import { DashboardSkeleton } from '../components/SkeletonLoader';
 import { StatusBadge } from '../components/StatusBadge';
+import { TiltCard3D } from '../components/three/TiltCard3D';
+import { AnimatedCounter } from '../components/three/AnimatedCounter';
 import { useAuth } from '../hooks/useAuth';
 import { fetchMyParcels } from '../services/parcelService';
 import { formatINR } from '../utils/calculateCharge';
@@ -51,28 +53,28 @@ export const CustomerDashboard = () => {
     <CustomerLayout>
       <div className="space-y-6">
         {/* Welcome Banner */}
-        <section className="flex flex-col justify-between gap-4 rounded-lg border border-slate-200 bg-white p-6 shadow-xs sm:flex-row sm:items-center">
+        <section className="relative overflow-hidden rounded-2xl border border-slate-800/10 bg-gradient-to-r from-[#0F2440] via-[#142B45] to-[#1D3E66] p-6 text-white shadow-lg sm:flex sm:items-center sm:justify-between">
           <div>
-            <p className="text-xs font-semibold uppercase tracking-wider text-[#2563EB]">
+            <p className="text-xs font-semibold uppercase tracking-wider text-sky-300">
               Customer Workspace
             </p>
-            <h1 className="mt-1 text-2xl font-bold tracking-tight text-[#142B45]">
+            <h1 className="mt-1 text-2xl font-bold tracking-tight text-white">
               Welcome back, {user?.name}
             </h1>
-            <p className="mt-1 text-sm text-slate-600">
+            <p className="mt-1 text-sm text-slate-300">
               Schedule courier pickups, compare standard vs express fares, and track active shipments.
             </p>
           </div>
-          <div className="flex flex-wrap gap-3">
+          <div className="mt-4 flex flex-wrap gap-3 sm:mt-0">
             <Link
               to="/my-parcels"
-              className="rounded-md border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+              className="rounded-xl border border-white/20 bg-white/10 px-4 py-2 text-sm font-medium text-white backdrop-blur-md hover:bg-white/20"
             >
               View All Parcels
             </Link>
             <Link
               to="/book"
-              className="inline-flex items-center gap-2 rounded-md bg-[#2563EB] px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700"
+              className="inline-flex items-center gap-2 rounded-xl bg-[#2563EB] px-4 py-2 text-sm font-semibold text-white shadow-md shadow-blue-600/30 hover:bg-blue-500"
             >
               <PackagePlus className="h-4 w-4" />
               Book New Parcel
@@ -81,66 +83,66 @@ export const CustomerDashboard = () => {
         </section>
 
         {loading ? (
-          <LoadingSpinner label="Loading your shipment summary..." />
+          <DashboardSkeleton />
         ) : error ? (
-          <div className="rounded-lg border border-red-200 bg-red-50 p-5 text-sm text-[#DC2626]">
+          <div className="rounded-xl border border-red-200 bg-red-50 p-5 text-sm text-[#DC2626]">
             {error}
           </div>
         ) : (
           <>
             {/* KPI Cards */}
             <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-              <div className="rounded-lg border border-slate-200 bg-white p-5 shadow-xs">
+              <TiltCard3D className="glass-panel rounded-2xl p-5 shadow-xs">
                 <div className="flex items-center justify-between">
                   <span className="text-xs font-semibold uppercase tracking-wider text-slate-500">
                     Total Parcels
                   </span>
                   <Package className="h-4 w-4 text-[#142B45]" />
                 </div>
-                <p className="mt-3 text-2xl font-bold text-[#142B45] tabular-nums">
-                  {totalParcels}
+                <p className="mt-3 text-2xl font-bold text-[#142B45]">
+                  <AnimatedCounter value={totalParcels} />
                 </p>
                 <p className="mt-1 text-xs text-slate-500">All-time shipments</p>
-              </div>
+              </TiltCard3D>
 
-              <div className="rounded-lg border border-slate-200 bg-white p-5 shadow-xs">
+              <TiltCard3D className="glass-panel rounded-2xl p-5 shadow-xs">
                 <div className="flex items-center justify-between">
                   <span className="text-xs font-semibold uppercase tracking-wider text-slate-500">
                     Delivered
                   </span>
                   <CheckCircle2 className="h-4 w-4 text-[#16A34A]" />
                 </div>
-                <p className="mt-3 text-2xl font-bold text-[#142B45] tabular-nums">
-                  {deliveredParcels}
+                <p className="mt-3 text-2xl font-bold text-[#16A34A]">
+                  <AnimatedCounter value={deliveredParcels} />
                 </p>
                 <p className="mt-1 text-xs text-slate-500">Completed deliveries</p>
-              </div>
+              </TiltCard3D>
 
-              <div className="rounded-lg border border-slate-200 bg-white p-5 shadow-xs">
+              <TiltCard3D className="glass-panel rounded-2xl p-5 shadow-xs">
                 <div className="flex items-center justify-between">
                   <span className="text-xs font-semibold uppercase tracking-wider text-slate-500">
                     In Transit
                   </span>
                   <Truck className="h-4 w-4 text-[#F59E0B]" />
                 </div>
-                <p className="mt-3 text-2xl font-bold text-[#142B45] tabular-nums">
-                  {inTransitParcels}
+                <p className="mt-3 text-2xl font-bold text-[#142B45]">
+                  <AnimatedCounter value={inTransitParcels} />
                 </p>
                 <p className="mt-1 text-xs text-slate-500">En route &amp; out for delivery</p>
-              </div>
+              </TiltCard3D>
 
-              <div className="rounded-lg border border-slate-200 bg-white p-5 shadow-xs">
+              <TiltCard3D className="glass-panel rounded-2xl p-5 shadow-xs">
                 <div className="flex items-center justify-between">
                   <span className="text-xs font-semibold uppercase tracking-wider text-slate-500">
                     Awaiting Dispatch
                   </span>
                   <Clock className="h-4 w-4 text-[#2563EB]" />
                 </div>
-                <p className="mt-3 text-2xl font-bold text-[#142B45] tabular-nums">
-                  {bookedParcels}
+                <p className="mt-3 text-2xl font-bold text-[#2563EB]">
+                  <AnimatedCounter value={bookedParcels} />
                 </p>
                 <p className="mt-1 text-xs text-slate-500">Booked &amp; cancellable</p>
-              </div>
+              </TiltCard3D>
             </section>
 
             {/* Recent Bookings */}

@@ -60,7 +60,7 @@ const TrackParcelContent = () => {
 
   return (
     <div className="space-y-6">
-      <div className="rounded-lg border border-slate-200 bg-white p-6 shadow-xs">
+      <div className="glass-panel rounded-2xl p-6 shadow-sm">
         <h1 className="text-2xl font-bold tracking-tight text-[#142B45]">
           Real-Time Parcel Tracking
         </h1>
@@ -97,7 +97,7 @@ const TrackParcelContent = () => {
       )}
 
       {!loading && parcel && (
-        <div className="space-y-6 rounded-lg border border-slate-200 bg-white p-6 shadow-xs">
+        <div className="glass-panel space-y-6 rounded-2xl p-6 shadow-sm">
           <div className="flex flex-wrap items-start justify-between gap-4 border-b border-slate-100 pb-4">
             <div>
               <div className="flex items-center gap-2.5">

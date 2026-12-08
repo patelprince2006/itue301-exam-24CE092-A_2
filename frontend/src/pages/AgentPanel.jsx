@@ -9,7 +9,9 @@ import {
 } from 'lucide-react';
 import { AdminLayout } from '../layouts/AdminLayout';
 import { StatusBadge } from '../components/StatusBadge';
-import { LoadingSpinner } from '../components/LoadingSpinner';
+import { DashboardSkeleton } from '../components/SkeletonLoader';
+import { TiltCard3D } from '../components/three/TiltCard3D';
+import { AnimatedCounter } from '../components/three/AnimatedCounter';
 import { useNotification } from '../hooks/useNotification';
 import { fetchAllParcels, updateParcelStatus } from '../services/parcelService';
 import { formatINR } from '../utils/calculateCharge';
@@ -158,33 +160,33 @@ export const AgentPanel = () => {
 
         {/* Agent Summary Metrics */}
         <div className="grid gap-4 sm:grid-cols-3">
-          <div className="rounded-lg border border-slate-200 bg-white p-4 shadow-xs">
+          <TiltCard3D className="glass-panel rounded-2xl p-4 shadow-xs">
             <div className="flex items-center justify-between text-xs font-semibold uppercase text-slate-500">
               <span>Active Queue</span>
               <Truck className="h-4 w-4 text-[#2563EB]" />
             </div>
-            <p className="mt-2 text-2xl font-bold text-[#142B45] tabular-nums">
-              {activeCount}
+            <p className="mt-2 text-2xl font-bold text-[#142B45]">
+              <AnimatedCounter value={activeCount} />
             </p>
-          </div>
-          <div className="rounded-lg border border-slate-200 bg-white p-4 shadow-xs">
+          </TiltCard3D>
+          <TiltCard3D className="glass-panel rounded-2xl p-4 shadow-xs">
             <div className="flex items-center justify-between text-xs font-semibold uppercase text-slate-500">
               <span>Out for Delivery</span>
               <Package className="h-4 w-4 text-purple-600" />
             </div>
-            <p className="mt-2 text-2xl font-bold text-[#142B45] tabular-nums">
-              {outForDeliveryCount}
+            <p className="mt-2 text-2xl font-bold text-[#142B45]">
+              <AnimatedCounter value={outForDeliveryCount} />
             </p>
-          </div>
-          <div className="rounded-lg border border-slate-200 bg-white p-4 shadow-xs">
+          </TiltCard3D>
+          <TiltCard3D className="glass-panel rounded-2xl p-4 shadow-xs">
             <div className="flex items-center justify-between text-xs font-semibold uppercase text-slate-500">
               <span>Delivered</span>
               <CheckCircle2 className="h-4 w-4 text-[#16A34A]" />
             </div>
-            <p className="mt-2 text-2xl font-bold text-[#142B45] tabular-nums">
-              {deliveredCount}
+            <p className="mt-2 text-2xl font-bold text-[#16A34A]">
+              <AnimatedCounter value={deliveredCount} />
             </p>
-          </div>
+          </TiltCard3D>
         </div>
 
         {/* Filters */}
@@ -226,7 +228,7 @@ export const AgentPanel = () => {
         </div>
 
         {loading ? (
-          <LoadingSpinner label="Loading assigned deliveries..." />
+          <DashboardSkeleton />
         ) : error ? (
           <div className="rounded-lg border border-red-200 bg-red-50 p-5 text-sm text-[#DC2626]">
             {error}

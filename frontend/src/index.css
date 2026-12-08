@@ -2,11 +2,17 @@
 
 @layer base {
   :root {
-    --sp-navy: #142B45;
+    --sp-navy: #0B192C;
+    --sp-navy-light: #142B45;
     --sp-blue: #2563EB;
+    --sp-electric: #38BDF8;
     --sp-bg: #F5F7FA;
     --sp-surface: #FFFFFF;
     --sp-text: #1E293B;
+  }
+
+  html {
+    scroll-behavior: smooth;
   }
 
   body {
@@ -19,4 +25,41 @@
 
 .tabular-nums {
   font-variant-numeric: tabular-nums;
+}
+
+.glass-panel {
+  background: rgba(255, 255, 255, 0.86);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border: 1px solid rgba(226, 232, 240, 0.85);
+}
+
+.glass-dark {
+  background: rgba(15, 35, 62, 0.72);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid rgba(148, 163, 184, 0.18);
+}
+
+@keyframes floatSlow {
+  0%, 100% {
+    transform: translateY(0px) rotateX(14deg) rotateY(-18deg);
+  }
+  50% {
+    transform: translateY(-10px) rotateX(18deg) rotateY(-10deg);
+  }
+}
+
+.css-3d-cube-float {
+  transform-style: preserve-3d;
+  animation: floatSlow 6s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  .css-3d-cube-float {
+    animation: none;
+  }
 }

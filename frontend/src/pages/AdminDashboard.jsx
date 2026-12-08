@@ -12,7 +12,9 @@ import {
 } from 'lucide-react';
 import { AdminLayout } from '../layouts/AdminLayout';
 import { StatusBadge } from '../components/StatusBadge';
-import { LoadingSpinner } from '../components/LoadingSpinner';
+import { DashboardSkeleton } from '../components/SkeletonLoader';
+import { TiltCard3D } from '../components/three/TiltCard3D';
+import { AnimatedCounter } from '../components/three/AnimatedCounter';
 import { fetchAdminDashboard } from '../services/parcelService';
 import { formatINR } from '../utils/calculateCharge';
 
@@ -94,78 +96,78 @@ export const AdminDashboard = () => {
         </div>
 
         {loading ? (
-          <LoadingSpinner label="Loading live operations metrics..." />
+          <DashboardSkeleton />
         ) : error ? (
-          <div className="rounded-lg border border-red-200 bg-red-50 p-5 text-sm text-[#DC2626]">
+          <div className="rounded-xl border border-red-200 bg-red-50 p-5 text-sm text-[#DC2626]">
             {error}
           </div>
         ) : (
           <>
             {/* Primary KPI Row */}
             <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
-              <div className="rounded-lg border border-slate-200 bg-white p-5 shadow-xs">
+              <TiltCard3D className="glass-panel rounded-2xl p-5 shadow-xs">
                 <div className="flex items-center justify-between text-xs font-semibold uppercase text-slate-500">
                   <span>Total Users</span>
                   <Users className="h-4 w-4 text-[#2563EB]" />
                 </div>
-                <p className="mt-2.5 text-2xl font-bold text-[#142B45] tabular-nums">
-                  {stats?.totalUsers ?? 0}
+                <p className="mt-2.5 text-2xl font-bold text-[#142B45]">
+                  <AnimatedCounter value={stats?.totalUsers ?? 0} />
                 </p>
                 <p className="mt-1 text-xs text-slate-500">
                   {stats?.totalCustomers ?? 0} customers · {stats?.totalAgents ?? 0} agents
                 </p>
-              </div>
+              </TiltCard3D>
 
-              <div className="rounded-lg border border-slate-200 bg-white p-5 shadow-xs">
+              <TiltCard3D className="glass-panel rounded-2xl p-5 shadow-xs">
                 <div className="flex items-center justify-between text-xs font-semibold uppercase text-slate-500">
                   <span>Total Parcels</span>
                   <Package className="h-4 w-4 text-[#142B45]" />
                 </div>
-                <p className="mt-2.5 text-2xl font-bold text-[#142B45] tabular-nums">
-                  {stats?.totalParcels ?? 0}
+                <p className="mt-2.5 text-2xl font-bold text-[#142B45]">
+                  <AnimatedCounter value={stats?.totalParcels ?? 0} />
                 </p>
                 <p className="mt-1 text-xs text-slate-500">All recorded shipments</p>
-              </div>
+              </TiltCard3D>
 
-              <div className="rounded-lg border border-slate-200 bg-white p-5 shadow-xs">
+              <TiltCard3D className="glass-panel rounded-2xl p-5 shadow-xs">
                 <div className="flex items-center justify-between text-xs font-semibold uppercase text-slate-500">
                   <span>Active Hubs</span>
                   <Building2 className="h-4 w-4 text-[#2563EB]" />
                 </div>
                 <p className="mt-2.5 text-2xl font-bold text-[#142B45] tabular-nums">
-                  {stats?.activeHubs ?? 0}
+                  <AnimatedCounter value={stats?.activeHubs ?? 0} />
                   <span className="text-sm font-normal text-slate-400">
                     {' '}
                     / {stats?.totalHubs ?? 0}
                   </span>
                 </p>
                 <p className="mt-1 text-xs text-slate-500">Operational dispatch hubs</p>
-              </div>
+              </TiltCard3D>
 
-              <div className="rounded-lg border border-slate-200 bg-white p-5 shadow-xs">
+              <TiltCard3D className="glass-panel rounded-2xl p-5 shadow-xs">
                 <div className="flex items-center justify-between text-xs font-semibold uppercase text-slate-500">
                   <span>Delivered</span>
                   <CheckCircle2 className="h-4 w-4 text-[#16A34A]" />
                 </div>
-                <p className="mt-2.5 text-2xl font-bold text-[#142B45] tabular-nums">
-                  {stats?.deliveredParcels ?? 0}
+                <p className="mt-2.5 text-2xl font-bold text-[#16A34A]">
+                  <AnimatedCounter value={stats?.deliveredParcels ?? 0} />
                 </p>
                 <p className="mt-1 text-xs text-slate-500">Completed consignments</p>
-              </div>
+              </TiltCard3D>
 
-              <div className="rounded-lg border border-slate-200 bg-white p-5 shadow-xs">
+              <TiltCard3D className="glass-panel rounded-2xl p-5 shadow-xs">
                 <div className="flex items-center justify-between text-xs font-semibold uppercase text-slate-500">
                   <span>Net Revenue</span>
                   <IndianRupee className="h-4 w-4 text-[#16A34A]" />
                 </div>
-                <p className="mt-2.5 text-2xl font-bold text-[#142B45] tabular-nums">
-                  {formatINR(stats?.totalRevenue ?? 0)}
+                <p className="mt-2.5 text-2xl font-bold text-[#142B45]">
+                  <AnimatedCounter value={stats?.totalRevenue ?? 0} prefix="₹" />
                 </p>
                 <p className="mt-1 text-xs text-slate-500">
                   Std {formatINR(stats?.standardRevenue)} · Exp{' '}
                   {formatINR(stats?.expressRevenue)}
                 </p>
-              </div>
+              </TiltCard3D>
             </section>
 
             {/* Status Breakdown & Cache / Activity Panels */}

@@ -162,7 +162,7 @@ export const BookParcelPage = () => {
             {/* Booking Form */}
             <form
               onSubmit={handleSubmit}
-              className="space-y-6 rounded-lg border border-slate-200 bg-white p-6 shadow-xs lg:col-span-7"
+              className="glass-panel space-y-6 rounded-2xl p-6 shadow-sm lg:col-span-7"
             >
               <div>
                 <label
@@ -296,7 +296,7 @@ export const BookParcelPage = () => {
             </form>
 
             {/* Live Fare Summary Card */}
-            <aside className="h-fit rounded-lg border border-slate-200 bg-white p-6 shadow-xs lg:col-span-5">
+            <aside className="glass-panel h-fit rounded-2xl p-6 shadow-sm lg:col-span-5">
               <h2 className="text-base font-semibold text-[#142B45]">
                 Live Fare Estimate
               </h2>
