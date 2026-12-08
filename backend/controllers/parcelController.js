@@ -13,6 +13,14 @@ const ALLOWED_STATUS_TRANSITIONS = {
   cancelled: [],
 };
 
+const VALID_STATUSES = [
+  'booked',
+  'in-transit',
+  'out-for-delivery',
+  'delivered',
+  'cancelled',
+];
+
 const findParcelByIdentifier = async (identifier) => {
   if (mongoose.Types.ObjectId.isValid(identifier)) {
     const byId = await Parcel.findById(identifier);
@@ -24,28 +32,7 @@ const findParcelByIdentifier = async (identifier) => {
 const bookParcel = async (req, res, next) => {
   try {
     const { originHubId, destinationCity, weightKg, serviceType } = req.body;
-
-    if (!originHubId || !destinationCity || weightKg === undefined || !serviceType) {
-      return res.status(400).json({
-        success: false,
-        message: 'Origin hub, destination city, weight, and service type are required.',
-      });
-    }
-
-    if (!['standard', 'express'].includes(serviceType)) {
-      return res.status(400).json({
-        success: false,
-        message: 'Service type must be either standard or express.',
-      });
-    }
-
     const numericWeight = Number(weightKg);
-    if (Number.isNaN(numericWeight) || numericWeight < 0.1) {
-      return res.status(400).json({
-        success: false,
-        message: 'Parcel weight must be at least 0.1 kg.',
-      });
-    }
 
     const originHub = await Hub.findById(originHubId);
     if (!originHub) {
@@ -75,18 +62,18 @@ const bookParcel = async (req, res, next) => {
 
     const parcel = await Parcel.create({
       trackingId,
-      customerId: req.user._id,
+      customerId: req.user.id,
       originHubId: originHub._id,
       destinationCity: destinationCity.trim(),
       weightKg: numericWeight,
       serviceType,
       charge: computedCharge,
       status: 'booked',
-      lastUpdatedBy: req.user._id,
+      lastUpdatedBy: req.user.id,
       statusHistory: [
         {
           status: 'booked',
-          updatedBy: req.user._id,
+          updatedBy: req.user.id,
           note: `Booked at ${originHub.name} (${originHub.city})`,
         },
       ],
@@ -94,11 +81,10 @@ const bookParcel = async (req, res, next) => {
 
     await parcel.populate('originHubId', 'name city pincode isOperational');
 
-    // Non-blocking background event
     eventBus.emit('parcel:booked', {
       parcelId: parcel._id,
       trackingId: parcel.trackingId,
-      customerEmail: req.user.email,
+      customerEmail: req.user.id,
       destinationCity: parcel.destinationCity,
       weightKg: parcel.weightKg,
       serviceType: parcel.serviceType,
@@ -107,7 +93,7 @@ const bookParcel = async (req, res, next) => {
 
     return res.status(201).json({
       success: true,
-      message: 'Parcel booked successfully.',
+      message: 'Parcel booked successfully',
       parcel,
     });
   } catch (err) {
@@ -117,7 +103,7 @@ const bookParcel = async (req, res, next) => {
 
 const getMyParcels = async (req, res, next) => {
   try {
-    const parcels = await Parcel.find({ customerId: req.user._id })
+    const parcels = await Parcel.find({ customerId: req.user.id })
       .populate('originHubId', 'name city pincode isOperational')
       .sort({ createdAt: -1 });
 
@@ -166,7 +152,7 @@ const getParcelById = async (req, res, next) => {
 
     if (
       req.user.role === 'customer' &&
-      parcel.customerId.toString() !== req.user._id.toString()
+      parcel.customerId.toString() !== req.user.id.toString()
     ) {
       return res.status(403).json({
         success: false,
@@ -221,7 +207,7 @@ const cancelParcel = async (req, res, next) => {
 
     if (
       req.user.role === 'customer' &&
-      parcel.customerId.toString() !== req.user._id.toString()
+      parcel.customerId.toString() !== req.user.id.toString()
     ) {
       return res.status(403).json({
         success: false,
@@ -236,23 +222,22 @@ const cancelParcel = async (req, res, next) => {
       });
     }
 
-    // Atomic conditional update to prevent race conditions
     const updated = await Parcel.findOneAndUpdate(
       { _id: parcel._id, status: 'booked' },
       {
         $set: {
           status: 'cancelled',
-          lastUpdatedBy: req.user._id,
+          lastUpdatedBy: req.user.id,
         },
         $push: {
           statusHistory: {
             status: 'cancelled',
-            updatedBy: req.user._id,
-            note: `Cancelled by ${req.user.name} (${req.user.role})`,
+            updatedBy: req.user.id,
+            note: `Cancelled by ${req.user.role}`,
           },
         },
       },
-      { new: true }
+      { returnDocument: 'after' }
     ).populate('originHubId', 'name city pincode isOperational');
 
     if (!updated) {
@@ -264,13 +249,13 @@ const cancelParcel = async (req, res, next) => {
 
     eventBus.emit('parcel:cancelled', {
       trackingId: updated.trackingId,
-      cancelledBy: req.user.name,
-      actorEmail: req.user.email,
+      cancelledBy: req.user.role,
+      actorEmail: req.user.id,
     });
 
     return res.status(200).json({
       success: true,
-      message: `Parcel ${updated.trackingId} has been cancelled.`,
+      message: 'Parcel cancelled successfully',
       parcel: updated,
     });
   } catch (err) {
@@ -281,10 +266,10 @@ const cancelParcel = async (req, res, next) => {
 const updateParcelStatus = async (req, res, next) => {
   try {
     const { status: newStatus, expectedCurrentStatus, note } = req.body;
-    if (!newStatus) {
+    if (!newStatus || !VALID_STATUSES.includes(newStatus)) {
       return res.status(400).json({
         success: false,
-        message: 'New status is required.',
+        message: 'Valid target parcel status is required.',
       });
     }
 
@@ -316,23 +301,22 @@ const updateParcelStatus = async (req, res, next) => {
 
     const previousStatus = parcel.status;
 
-    // Atomic state-guarded update so two agents cannot overwrite each other's updates
     const updated = await Parcel.findOneAndUpdate(
       { _id: parcel._id, status: previousStatus },
       {
         $set: {
           status: newStatus,
-          lastUpdatedBy: req.user._id,
+          lastUpdatedBy: req.user.id,
         },
         $push: {
           statusHistory: {
             status: newStatus,
-            updatedBy: req.user._id,
-            note: note || `Status updated to ${newStatus} by ${req.user.name}`,
+            updatedBy: req.user.id,
+            note: note || `Status updated to ${newStatus} by agent`,
           },
         },
       },
-      { new: true }
+      { returnDocument: 'after' }
     )
       .populate('customerId', 'name email phone')
       .populate('originHubId', 'name city pincode isOperational')
@@ -349,13 +333,13 @@ const updateParcelStatus = async (req, res, next) => {
       trackingId: updated.trackingId,
       previousStatus,
       newStatus,
-      agentName: req.user.name,
-      agentEmail: req.user.email,
+      agentName: updated.lastUpdatedBy?.name || 'Agent',
+      agentEmail: req.user.id,
     });
 
     return res.status(200).json({
       success: true,
-      message: `Parcel ${updated.trackingId} updated to '${newStatus}'.`,
+      message: 'Parcel status updated successfully',
       parcel: updated,
     });
   } catch (err) {

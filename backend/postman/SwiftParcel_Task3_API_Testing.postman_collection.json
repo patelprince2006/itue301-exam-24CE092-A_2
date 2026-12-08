@@ -1,0 +1,305 @@
+{
+  "info": {
+    "name": "SwiftParcel – Task 3 API Testing",
+    "description": "Complete REST API, Middleware Pipeline, RBAC, and JWT Authentication test suite for SwiftParcel Task 3.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:5000/api/v1" },
+    { "key": "customerToken", "value": "" },
+    { "key": "otherCustomerToken", "value": "" },
+    { "key": "agentToken", "value": "" },
+    { "key": "expiredToken", "value": "" },
+    { "key": "hubId", "value": "" },
+    { "key": "inactiveHubId", "value": "" },
+    { "key": "parcelId", "value": "" }
+  ],
+  "item": [
+    {
+      "name": "1. Authentication",
+      "item": [
+        {
+          "name": "Register valid customer -> 201",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{baseUrl}}/auth/register",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Prince Patel\",\n  \"email\": \"prince@example.com\",\n  \"password\": \"Prince@123\",\n  \"phone\": \"9876543210\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Register duplicate email -> 409",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{baseUrl}}/auth/register",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Prince Patel\",\n  \"email\": \"prince@example.com\",\n  \"password\": \"Prince@123\",\n  \"phone\": \"9876543210\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Register with role admin -> still customer (201)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{baseUrl}}/auth/register",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Role Test User\",\n  \"email\": \"roletest@example.com\",\n  \"password\": \"Prince@123\",\n  \"phone\": \"9876543211\",\n  \"role\": \"admin\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Login with valid credentials -> 200",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{baseUrl}}/auth/login",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"prince@example.com\",\n  \"password\": \"Prince@123\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Login with incorrect password -> 401",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{baseUrl}}/auth/login",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"prince@example.com\",\n  \"password\": \"WrongPassword\"\n}"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "2. Middleware",
+      "item": [
+        {
+          "name": "Request without JWT -> 401",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/parcels/my"
+          }
+        },
+        {
+          "name": "Request with invalid JWT -> 401",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer invalid.jwt.token" }],
+            "url": "{{baseUrl}}/parcels/my"
+          }
+        },
+        {
+          "name": "Request with expired JWT -> 401",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{expiredToken}}" }],
+            "url": "{{baseUrl}}/parcels/my"
+          }
+        },
+        {
+          "name": "Customer accessing agent endpoint -> 403",
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "Authorization", "value": "Bearer {{customerToken}}" }],
+            "url": "{{baseUrl}}/hubs/{{hubId}}"
+          }
+        },
+        {
+          "name": "Unknown endpoint -> 404",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/unknown/endpoint"
+          }
+        }
+      ]
+    },
+    {
+      "name": "3. Hubs",
+      "item": [
+        {
+          "name": "Get all hubs -> 200",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/hubs"
+          }
+        },
+        {
+          "name": "Agent toggles hub status -> 200",
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "Authorization", "value": "Bearer {{agentToken}}" }],
+            "url": "{{baseUrl}}/hubs/{{hubId}}"
+          }
+        },
+        {
+          "name": "Customer toggles hub status -> 403",
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "Authorization", "value": "Bearer {{customerToken}}" }],
+            "url": "{{baseUrl}}/hubs/{{hubId}}"
+          }
+        },
+        {
+          "name": "Invalid hub ID -> 400",
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "Authorization", "value": "Bearer {{agentToken}}" }],
+            "url": "{{baseUrl}}/hubs/invalid-hub-id"
+          }
+        },
+        {
+          "name": "Missing hub -> 404",
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "Authorization", "value": "Bearer {{agentToken}}" }],
+            "url": "{{baseUrl}}/hubs/000000000000000000000000"
+          }
+        }
+      ]
+    },
+    {
+      "name": "4. Parcels",
+      "item": [
+        {
+          "name": "Valid booking -> 201",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{customerToken}}" }
+            ],
+            "url": "{{baseUrl}}/parcels",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"originHubId\": \"{{hubId}}\",\n  \"destinationCity\": \"Surat\",\n  \"weightKg\": 2,\n  \"serviceType\": \"express\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Missing destinationCity -> 400",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{customerToken}}" }
+            ],
+            "url": "{{baseUrl}}/parcels",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"originHubId\": \"{{hubId}}\",\n  \"weightKg\": 2,\n  \"serviceType\": \"express\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Invalid weightKg -> 400",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{customerToken}}" }
+            ],
+            "url": "{{baseUrl}}/parcels",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"originHubId\": \"{{hubId}}\",\n  \"destinationCity\": \"Surat\",\n  \"weightKg\": 0.01,\n  \"serviceType\": \"express\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Invalid serviceType -> 400",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{customerToken}}" }
+            ],
+            "url": "{{baseUrl}}/parcels",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"originHubId\": \"{{hubId}}\",\n  \"destinationCity\": \"Surat\",\n  \"weightKg\": 2,\n  \"serviceType\": \"overnight\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Inactive hub booking -> 400",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{customerToken}}" }
+            ],
+            "url": "{{baseUrl}}/parcels",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"originHubId\": \"{{inactiveHubId}}\",\n  \"destinationCity\": \"Surat\",\n  \"weightKg\": 2,\n  \"serviceType\": \"standard\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Customer retrieves own parcels -> 200",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{customerToken}}" }],
+            "url": "{{baseUrl}}/parcels/my"
+          }
+        },
+        {
+          "name": "Customer cancels own booked parcel -> 200",
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "Authorization", "value": "Bearer {{customerToken}}" }],
+            "url": "{{baseUrl}}/parcels/{{parcelId}}/cancel"
+          }
+        },
+        {
+          "name": "Customer cancels another customer's parcel -> 403",
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "Authorization", "value": "Bearer {{otherCustomerToken}}" }],
+            "url": "{{baseUrl}}/parcels/{{parcelId}}/cancel"
+          }
+        },
+        {
+          "name": "Agent updates parcel status -> 200",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{agentToken}}" }
+            ],
+            "url": "{{baseUrl}}/parcels/{{parcelId}}/status",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"in-transit\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Invalid status transition -> 400",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{agentToken}}" }
+            ],
+            "url": "{{baseUrl}}/parcels/{{parcelId}}/status",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"delivered\"\n}"
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

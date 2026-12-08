@@ -3,8 +3,8 @@ const User = require('../models/User');
 
 const signToken = (user) => {
   const secret = process.env.JWT_SECRET || 'swiftparcel_dev_super_secret_key_2026';
-  const expiresIn = process.env.JWT_EXPIRES_IN || '7d';
-  return jwt.sign({ id: user._id, role: user.role }, secret, { expiresIn });
+  const expiresIn = process.env.JWT_EXPIRES_IN || '1h';
+  return jwt.sign({ id: user._id.toString(), role: user.role }, secret, { expiresIn });
 };
 
 const register = async (req, res, next) => {
@@ -26,7 +26,7 @@ const register = async (req, res, next) => {
       });
     }
 
-    // Security: public registration always creates a customer account
+    // Security: public registration always assigns customer role
     const user = await User.create({
       name,
       email,
@@ -39,7 +39,7 @@ const register = async (req, res, next) => {
 
     return res.status(201).json({
       success: true,
-      message: 'Account registered successfully.',
+      message: 'Registration successful',
       token,
       user: user.toJSON(),
     });
@@ -79,7 +79,7 @@ const login = async (req, res, next) => {
 
     return res.status(200).json({
       success: true,
-      message: 'Signed in successfully.',
+      message: 'Login successful',
       token,
       user: user.toJSON(),
     });
@@ -88,11 +88,22 @@ const login = async (req, res, next) => {
   }
 };
 
-const getMe = async (req, res) => {
-  return res.status(200).json({
-    success: true,
-    user: req.user,
-  });
+const getMe = async (req, res, next) => {
+  try {
+    const user = await User.findById(req.user.id).select('-password');
+    if (!user) {
+      return res.status(404).json({
+        success: false,
+        message: 'User not found.',
+      });
+    }
+    return res.status(200).json({
+      success: true,
+      user: user.toJSON(),
+    });
+  } catch (err) {
+    return next(err);
+  }
 };
 
 module.exports = {

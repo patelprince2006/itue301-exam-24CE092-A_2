@@ -60,6 +60,7 @@ userSchema.methods.comparePassword = async function comparePassword(candidatePas
 
 userSchema.set('toJSON', {
   transform: (_doc, ret) => {
+    ret.id = ret._id;
     delete ret.password;
     delete ret.__v;
     return ret;

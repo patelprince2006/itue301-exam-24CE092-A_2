@@ -334,3 +334,62 @@ Measured with `npm run build` (`vite v8.4.1`) before and after code-splitting `A
 - Real-time WebSocket / Server-Sent Events (SSE) push notifications for live parcel tracking updates.
 - Automated PDF shipping label & thermal barcode receipt generation.
 - Role-specific hub assignment and route optimization for regional delivery agents.
+
+---
+
+## Task 3 – Express REST API, Middleware Pipeline and JWT Authentication
+
+### Backend Architecture & Middleware Pipeline
+Requests flow sequentially through the Express middleware pipeline configured in `backend/app.js`:
+
+1. **`requestLogger` (`middleware/requestLogger.js`)**: Captures `process.hrtime.bigint()` start time, hooks `res.on('finish')`, and logs `[METHOD] [PATH] [STATUS] [RESPONSE-TIME ms]` (e.g., `[POST] [/api/v1/auth/login] [200] [60 ms]`).
+2. **`express.json()`**: Parses incoming JSON request bodies (`1mb` limit).
+3. **`cors()`**: Configures cross-origin headers for the React frontend.
+4. **API Routers (`/api/v1/auth`, `/api/v1/hubs`, `/api/v1/parcels`, `/api/v1/admin`)**:
+   - `authGuard` (`middleware/authGuard.js`): Verifies `Authorization: Bearer <token>` using `process.env.JWT_SECRET` and attaches `{ id: decoded.id, role: decoded.role }` to `req.user` (returning `401` without leaking internal JWT errors).
+   - `authorize(...roles)` (`middleware/authorize.js`): Enforces role-based access control (`401` if unauthenticated, `403` if role is unauthorized).
+   - `validateParcel` (`middleware/validateParcel.js`): Runs before `bookParcel` on `POST /api/v1/parcels` to reject missing `originHubId`, empty `destinationCity`, invalid `weightKg < 0.1`, or invalid `serviceType` with `400` before any MongoDB query runs.
+5. **`notFound` (`middleware/notFound.js`)**: Catches unknown routes with HTTP `404` `{ "success": false, "message": "Route not found" }`.
+6. **`errorHandler` (`middleware/errorHandler.js`)**: Registered last; maps Mongoose `CastError` (`400`), `ValidationError` (`400`), and duplicate key `11000` (`409`) to structured JSON, and returns `{ "success": false, "message": "Internal server error" }` for unexpected `500` errors without stack traces.
+
+### JWT Authentication & Role-Based Access Control
+- **Registration (`POST /api/v1/auth/register`)**: Validates fields, returns `409` on duplicate email, hashes passwords via `bcryptjs` in `User.js`, and **always forces `role: "customer"`** (ignoring any client-supplied `role`).
+- **Login (`POST /api/v1/auth/login`)**: Verifies password with `bcrypt.compare()`, signs a JWT containing `{ id, role }` with **`expiresIn: "1h"`** (`3600s`), and returns `{ success, message, token, user }` without the password hash.
+- **Agent Provisioning**: Agents cannot self-register via `/auth/register`; agent accounts are created via MongoDB Compass (`User` collection → set `role: "agent"`) or the secure seed script (`backend/seed/seedData.js`).
+
+### Task 3 API Endpoint Summary
+| Method | Endpoint | Access | Success Code |
+|---|---|---|---|
+| `POST` | `/api/v1/auth/register` | Public | `201` |
+| `POST` | `/api/v1/auth/login` | Public | `200` |
+| `GET` | `/api/v1/hubs` | Public | `200` |
+| `PATCH` | `/api/v1/hubs/:id` | Agent (`authorize('agent')`) | `200` |
+| `POST` | `/api/v1/parcels` | Customer (`authGuard → authorize('customer') → validateParcel`) | `201` |
+| `GET` | `/api/v1/parcels/my` | Customer (`authorize('customer')`) | `200` |
+| `PATCH` | `/api/v1/parcels/:id/cancel` | Customer + Owner (`403` for other customers) | `200` |
+| `PATCH` | `/api/v1/parcels/:id/status` | Agent (`authorize('agent')`) | `200` |
+
+### HTTP Status Codes
+| Code | Meaning | Usage |
+|---|---|---|
+| `200` | OK | Successful login, GET, hub toggle, cancellation, or status update |
+| `201` | Created | Successful customer registration or parcel booking |
+| `400` | Bad Request | Validation failure, inactive hub, invalid ObjectId, or invalid status transition |
+| `401` | Unauthorized | Missing, malformed, invalid, or expired JWT; invalid login credentials |
+| `403` | Forbidden | Insufficient role or attempting to cancel another customer's parcel |
+| `404` | Not Found | Missing hub/parcel or unknown API route |
+| `409` | Conflict | Duplicate email/tracking ID or concurrent agent update |
+| `500` | Internal Server Error | Unexpected server failure |
+
+### Postman Collection & Measured API Test Results (`25/25` Passed)
+Importable Postman v2.1 collection: `backend/postman/SwiftParcel_Task3_API_Testing.postman_collection.json` (collection name: **SwiftParcel – Task 3 API Testing**).
+
+All 25 test cases were executed against the live Express + MongoDB server:
+- **Authentication (5/5)**: Valid register (`201`), duplicate email (`409`), register with `role: "admin"` forced to `customer` (`201`), valid login with 1h JWT (`200`), invalid password (`401`).
+- **Middleware (5/5)**: Missing JWT (`401`), invalid JWT (`401`), expired JWT (`401`), customer calling `PATCH /hubs/:id` (`403`), unknown route (`404`).
+- **Hubs (5/5)**: `GET /hubs` (`200`), agent toggles hub `isOperational` (`200`), customer toggles hub (`403`), invalid hub ID (`400`), missing hub ID (`404`).
+- **Parcels (10/10)**: Valid 2 kg express booking → `₹135` (`201`), missing `destinationCity` (`400`), invalid `weightKg` (`400`), invalid `serviceType` (`400`), inactive hub booking (`400`), `GET /parcels/my` (`200`), cancel own `booked` parcel (`200`), cancel another customer's parcel (`403`), agent updates `booked → in-transit` (`200`), invalid transition `in-transit → delivered` (`400`).
+
+### Richardson Maturity Model
+- **Level 2 – HTTP Verbs and Resources**: The SwiftParcel API uses resource-based URLs (`/api/v1/auth`, `/api/v1/hubs`, `/api/v1/parcels`) and appropriate HTTP methods such as `GET`, `POST`, and `PATCH`, with meaningful HTTP response codes (`200`, `201`, `400`, `401`, `403`, `404`, `409`, `500`).
+- **Level 3 is not claimed**: The API does not yet implement HATEOAS hypermedia links that guide clients through available actions.

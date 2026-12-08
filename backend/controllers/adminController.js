@@ -142,7 +142,7 @@ const createUser = async (req, res, next) => {
 const updateUser = async (req, res, next) => {
   try {
     const { name, phone, role } = req.body;
-    if (req.params.id === req.user._id.toString() && role && role !== req.user.role) {
+    if (req.params.id === req.user.id.toString() && role && role !== req.user.role) {
       return res.status(400).json({
         success: false,
         message: 'You cannot change your own admin role.',
@@ -155,7 +155,7 @@ const updateUser = async (req, res, next) => {
     if (role !== undefined) updates.role = role;
 
     const user = await User.findByIdAndUpdate(req.params.id, updates, {
-      new: true,
+      returnDocument: 'after',
       runValidators: true,
     }).select('-password');
 
@@ -178,7 +178,7 @@ const updateUser = async (req, res, next) => {
 
 const deleteUser = async (req, res, next) => {
   try {
-    if (req.params.id === req.user._id.toString()) {
+    if (req.params.id === req.user.id.toString()) {
       return res.status(400).json({
         success: false,
         message: 'You cannot delete your own active account.',

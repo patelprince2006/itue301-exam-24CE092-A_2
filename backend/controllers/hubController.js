@@ -1,3 +1,4 @@
+const mongoose = require('mongoose');
 const Hub = require('../models/Hub');
 const Parcel = require('../models/Parcel');
 const {
@@ -32,7 +33,10 @@ const getHubs = async (req, res, next) => {
     }
 
     const filter = onlyOperational ? { isOperational: true } : {};
-    const hubs = await Hub.find(filter).sort({ city: 1, name: 1 }).lean();
+    const hubs = await Hub.find(filter)
+      .select('name city pincode isOperational')
+      .sort({ city: 1, name: 1 })
+      .lean();
 
     setCached(cacheKey, hubs);
     const durationMs = Number(process.hrtime.bigint() - start) / 1e6;
@@ -56,8 +60,14 @@ const getHubById = async (req, res, next) => {
   const start = process.hrtime.bigint();
   try {
     const { id } = req.params;
-    const cacheKey = `hub:${id}`;
+    if (!mongoose.Types.ObjectId.isValid(id)) {
+      return res.status(400).json({
+        success: false,
+        message: 'Invalid hub ID.',
+      });
+    }
 
+    const cacheKey = `hub:${id}`;
     const cachedHub = getCached(cacheKey);
     if (cachedHub) {
       const durationMs = Number(process.hrtime.bigint() - start) / 1e6;
@@ -72,7 +82,7 @@ const getHubById = async (req, res, next) => {
       });
     }
 
-    const hub = await Hub.findById(id).lean();
+    const hub = await Hub.findById(id).select('name city pincode isOperational').lean();
     if (!hub) {
       return res.status(404).json({
         success: false,
@@ -120,7 +130,7 @@ const createHub = async (req, res, next) => {
       hubName: hub.name,
       city: hub.city,
       pincode: hub.pincode,
-      adminEmail: req.user?.email,
+      adminEmail: req.user?.id,
     });
 
     return res.status(201).json({
@@ -143,7 +153,7 @@ const updateHub = async (req, res, next) => {
     if (isOperational !== undefined) updates.isOperational = Boolean(isOperational);
 
     const hub = await Hub.findByIdAndUpdate(req.params.id, updates, {
-      new: true,
+      returnDocument: 'after',
       runValidators: true,
     });
 
@@ -160,13 +170,59 @@ const updateHub = async (req, res, next) => {
       hubName: hub.name,
       city: hub.city,
       pincode: hub.pincode,
-      adminEmail: req.user?.email,
+      adminEmail: req.user?.id,
     });
 
     return res.status(200).json({
       success: true,
       message: 'Hub updated successfully.',
       hub,
+    });
+  } catch (err) {
+    return next(err);
+  }
+};
+
+const toggleHubStatus = async (req, res, next) => {
+  try {
+    const { id } = req.params;
+    if (!mongoose.Types.ObjectId.isValid(id)) {
+      return res.status(400).json({
+        success: false,
+        message: 'Invalid hub ID.',
+      });
+    }
+
+    const hub = await Hub.findById(id);
+    if (!hub) {
+      return res.status(404).json({
+        success: false,
+        message: 'Hub not found.',
+      });
+    }
+
+    hub.isOperational = !hub.isOperational;
+    await hub.save();
+
+    invalidateHubCache();
+    eventBus.emit('hub:mutated', {
+      action: hub.isOperational ? 'activated' : 'deactivated',
+      hubName: hub.name,
+      city: hub.city,
+      pincode: hub.pincode,
+      adminEmail: req.user?.id,
+    });
+
+    return res.status(200).json({
+      success: true,
+      message: 'Hub status updated successfully',
+      hub: {
+        _id: hub._id,
+        name: hub.name,
+        city: hub.city,
+        pincode: hub.pincode,
+        isOperational: hub.isOperational,
+      },
     });
   } catch (err) {
     return next(err);
@@ -197,7 +253,7 @@ const deleteHub = async (req, res, next) => {
       hubName: hub.name,
       city: hub.city,
       pincode: hub.pincode,
-      adminEmail: req.user?.email,
+      adminEmail: req.user?.id,
     });
 
     return res.status(200).json({
@@ -221,6 +277,7 @@ module.exports = {
   getHubById,
   createHub,
   updateHub,
+  toggleHubStatus,
   deleteHub,
   getHubCacheMetrics,
 };
